@@ -40,8 +40,9 @@ cp -R pingcode-changelog/SKILL.md pingcode-changelog/references pingcode-changel
    - 可执行命令是 `pc`，不是 `pingcode`
    - 验证：`pc --version` 应输出 `1.0.0-next.x`
 2. 登录 at 域：`pc whoami`；未登录 `pc login` 或配置 PAT。
-3. 准备 Wiki 父页面链接，从中取 space_id / parent_id。
-4. 如需截图：准备测试环境登录凭据（本 Skill 不内置任何账号密码，需使用者自行提供）。
+3. **已登录 at 域的浏览器 + 浏览器插件**（使用发布链接时必需）：发布链接里的工作项**只能靠浏览器打开发布页读表格识别**，CLI 读不到「发布 → 工作项」的映射（`pc pjm release get` 对短 ID 返回 404，`pc pjm workitem list` 无 release 过滤参数）。本项目用 WorkBuddy 浏览器插件连接用户已登录的 Chrome。若没有浏览器，只能靠人工提供工作项编号。浏览器也用于最终回读核对渲染。
+4. 准备 Wiki 父页面链接，从中取 space_id / parent_id。
+5. 如需截图：准备测试环境登录凭据（本 Skill 不内置任何账号密码，需使用者自行提供）。
 
 ## 四、使用流程（端到端）
 

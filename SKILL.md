@@ -37,6 +37,7 @@ metadata:
 
 - 全局安装 `@pingcode/cli@next`，命令名是 **`pc`**（不是 `pingcode`）：`npm install -g @pingcode/cli@next`
 - `pc whoami` 已登录 at 域（未登录时 `pc login` 或让用户给 PAT）。
+- **浏览器插件 + 已登录 at 域的浏览器**（关键）：本项目用 WorkBuddy 浏览器插件连接用户已登录的 Chrome。**发布链接里的工作项列表只能靠浏览器打开发布页读表格识别**——CLI 读不到 发布→工作项 的映射（`pc pjm release get <短ID>` 返回 404，`pc pjm workitem list` 无 release 过滤参数）。若只用 CLI 而没有浏览器，给出发布链接时无法识别其中的工作项，只能靠用户口述编号。浏览器同时用于最终回读核对渲染。
 - 确认父页面 short id / 完整 id / space id。
 - alpha 环境截图需要登录态 cookie（访客/Insight 等功能在 alpha `https://pmue.alpha.pingcode.live/` 才可由截图账号操作）。
 

@@ -36,8 +36,9 @@ cp -R pingcode-changelog/SKILL.md pingcode-changelog/references pingcode-changel
 
 1. 全局安装 PingCode CLI：`npm install -g @pingcode/cli@next`（命令名是 `pc`，不是 `pingcode`）。
 2. 登录 PingCode at 域：`pc whoami` 确认；未登录用 `pc login` 或配置 PAT。
-3. 知道目标 Wiki 父页面的 space_id 与 parent_id。
-4. 如需截图：提供测试环境（默认 alpha）的登录凭据，凭据由使用者自行提供，**本 skill 不内置任何账号密码**。
+3. **已登录 at 域的浏览器 + 浏览器插件**（使用发布链接时必需）：发布链接里的工作项**只能靠浏览器打开发布页读表格识别**，CLI 读不到「发布 → 工作项」的映射（`pc pjm release get` 对短 ID 返回 404，`pc pjm workitem list` 无 release 过滤参数）。本项目用 WorkBuddy 浏览器插件连接用户已登录的 Chrome。若没有浏览器，只能靠人工提供工作项编号。浏览器也用于最终回读核对渲染。
+4. 知道目标 Wiki 父页面的 space_id 与 parent_id。
+5. 如需截图：提供测试环境（默认 alpha）的登录凭据，凭据由使用者自行提供，**本 skill 不内置任何账号密码**。
 
 ## 使用
 
