@@ -1,0 +1,344 @@
+{
+  "content": [
+    {
+      "children": [
+        {
+          "text": "更新时间：2026年12月16日"
+        }
+      ],
+      "key": "p_time",
+      "type": "paragraph"
+    },
+    {
+      "children": [
+        {
+          "text": "更新内容"
+        }
+      ],
+      "key": "h_upd",
+      "type": "heading-two"
+    },
+    {
+      "key": "h_upd_list",
+      "type": "numbered-list",
+      "start": 1,
+      "children": [
+        {
+          "key": "li1",
+          "type": "list-item",
+          "children": [
+            {
+              "key": "lip1",
+              "type": "paragraph",
+              "children": [
+                {
+                  "text": "访客支持更多字段"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "li2",
+          "type": "list-item",
+          "children": [
+            {
+              "key": "lip2",
+              "type": "paragraph",
+              "children": [
+                {
+                  "text": "Insight 数据集支持更多维度"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "li3",
+          "type": "list-item",
+          "children": [
+            {
+              "key": "lip3",
+              "type": "paragraph",
+              "children": [
+                {
+                  "text": "职位维护支持添加访客"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "li4",
+          "type": "list-item",
+          "children": [
+            {
+              "key": "lip4",
+              "type": "paragraph",
+              "children": [
+                {
+                  "text": "访客名片展示职位"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "children": [
+        {
+          "text": "访客支持更多字段"
+        }
+      ],
+      "key": "h_guest",
+      "type": "heading-two"
+    },
+    {
+      "children": [
+        {
+          "text": "在「管理后台」→「成员」→「访客管理」中，添加、编辑访客时新增「职位」和「备注」字段。"
+        }
+      ],
+      "key": "p_g1",
+      "type": "paragraph"
+    },
+    {
+      "align": "center",
+      "children": [
+        {
+          "text": ""
+        }
+      ],
+      "key": "img_guest_add",
+      "name": "示例截图.png",
+      "originHeight": 900,
+      "originUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url",
+      "originWidth": 1600,
+      "size": 200000,
+      "thumbUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>",
+      "type": "image"
+    },
+    {
+      "children": [
+        {
+          "text": "访客列表新增「职位」「最后登录时间」「备注」字段，其中「最后登录时间」支持手动排序。"
+        }
+      ],
+      "key": "p_g2",
+      "type": "paragraph"
+    },
+    {
+      "align": "center",
+      "children": [
+        {
+          "text": ""
+        }
+      ],
+      "key": "img_guest_list",
+      "name": "示例截图.png",
+      "originHeight": 900,
+      "originUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url",
+      "originWidth": 1600,
+      "size": 200000,
+      "thumbUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>",
+      "type": "image"
+    },
+    {
+      "children": [
+        {
+          "text": "修改、删除访客职位时，将同步更新「职位维护」中的对应数据。"
+        }
+      ],
+      "key": "p_g3",
+      "type": "paragraph"
+    },
+    {
+      "children": [
+        {
+          "text": "注：职位选项取自「职位维护」，与成员管理保持一致。"
+        }
+      ],
+      "key": "q_g",
+      "type": "block-quote"
+    },
+    {
+      "children": [
+        {
+          "text": "Insight 数据集支持更多维度"
+        }
+      ],
+      "key": "h_ins",
+      "type": "heading-two"
+    },
+    {
+      "children": [
+        {
+          "text": "在「效能度量」→「配置中心」→「数据管理」的「维度配置」中，产品需求、工单、工时数据集支持更多统计维度。"
+        }
+      ],
+      "key": "p_i1",
+      "type": "paragraph"
+    },
+    {
+      "align": "center",
+      "children": [
+        {
+          "text": ""
+        }
+      ],
+      "key": "img_dataset_config",
+      "name": "示例截图.png",
+      "originHeight": 900,
+      "originUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url",
+      "originWidth": 1600,
+      "size": 200000,
+      "thumbUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>",
+      "type": "image"
+    },
+    {
+      "children": [
+        {
+          "text": "产品需求数据集新增「需求」「客户」「标签」维度。"
+        }
+      ],
+      "key": "p_i2",
+      "type": "paragraph"
+    },
+    {
+      "align": "center",
+      "children": [
+        {
+          "text": ""
+        }
+      ],
+      "key": "img_dataset_req",
+      "name": "示例截图.png",
+      "originHeight": 900,
+      "originUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url",
+      "originWidth": 1600,
+      "size": 200000,
+      "thumbUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>",
+      "type": "image"
+    },
+    {
+      "children": [
+        {
+          "text": "工单数据集新增「工单」维度，工时数据集新增「需求」「工单」维度。"
+        }
+      ],
+      "key": "p_i3",
+      "type": "paragraph"
+    },
+    {
+      "align": "center",
+      "children": [
+        {
+          "text": ""
+        }
+      ],
+      "key": "img_dataset_worktime",
+      "name": "示例截图.png",
+      "originHeight": 900,
+      "originUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url",
+      "originWidth": 1600,
+      "size": 200000,
+      "thumbUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>",
+      "type": "image"
+    },
+    {
+      "children": [
+        {
+          "text": "职位维护支持添加访客"
+        }
+      ],
+      "key": "h_job",
+      "type": "heading-two"
+    },
+    {
+      "children": [
+        {
+          "text": "在「管理后台」→「职位维护」中为职位添加成员时，支持选择访客，添加后的访客在成员列表中带「访客」标识。"
+        }
+      ],
+      "key": "p_j1",
+      "type": "paragraph"
+    },
+    {
+      "align": "center",
+      "children": [
+        {
+          "text": ""
+        }
+      ],
+      "key": "img_job_pick",
+      "name": "示例截图.png",
+      "originHeight": 900,
+      "originUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url",
+      "originWidth": 1600,
+      "size": 200000,
+      "thumbUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>",
+      "type": "image"
+    },
+    {
+      "children": [
+        {
+          "text": "移除职位下的访客时，将同步更新对应访客的职位信息。"
+        }
+      ],
+      "key": "p_j2",
+      "type": "paragraph"
+    },
+    {
+      "align": "center",
+      "children": [
+        {
+          "text": ""
+        }
+      ],
+      "key": "img_job_list",
+      "name": "示例截图.png",
+      "originHeight": 900,
+      "originUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url",
+      "originWidth": 1600,
+      "size": 200000,
+      "thumbUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>",
+      "type": "image"
+    },
+    {
+      "children": [
+        {
+          "text": "访客名片展示职位"
+        }
+      ],
+      "key": "h_card",
+      "type": "heading-two"
+    },
+    {
+      "children": [
+        {
+          "text": "访客的职位信息同步展示在访客资料中，便于在访客列表中快速识别其所属职位。"
+        }
+      ],
+      "key": "p_c1",
+      "type": "paragraph"
+    },
+    {
+      "align": "center",
+      "children": [
+        {
+          "text": ""
+        }
+      ],
+      "key": "img_card",
+      "name": "示例截图.png",
+      "originHeight": 900,
+      "originUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url",
+      "originWidth": 1600,
+      "size": 200000,
+      "thumbUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>",
+      "type": "image"
+    }
+  ],
+  "format_type": "block"
+}

@@ -1,0 +1,47 @@
+# alpha 环境截图方案（已验证稳定）
+
+## 为什么不用 playwright-cli 的 screenshot
+`playwright-cli screenshot` 在此环境持续报 "execution attempt 不存在或已关闭"（daemon 竞态）。
+`eval` / `goto` / `cookie-list` 正常，但截图不可用。
+
+## 稳定方案：独立 Node + playwright-core 注入 cookie
+
+playwright-core 位置：用本机已安装的版本即可，例如某个 Node/npm 全局目录下的 `playwright-core`，或 `npm i playwright-core` 后从 `node_modules` 引入。若在 WorkBuddy 环境内，可用其内置 Node 依赖目录里的 `playwright-core`。
+
+流程：
+1. 登录 alpha `https://pmue.alpha.pingcode.live/`，signin 页切「帐号密码登录」，账号密码由用户提供。
+2. 拿登录 cookie，按 `{"name","value","domain":".pingcode.live"}` 注入。
+3. `chromium.launch({channel:'chrome'})` → `context.addCookies(cookies)` → `page.goto(url)`。
+
+```js
+const { chromium } = require('playwright-core'); // 或用本机已装的绝对路径
+(async () => {
+  const cookies = require('./alpha_cookies.json'); // [{name,value,domain:'.pingcode.live',path:'/'}] 由登录脚本导出，勿提交到仓库
+  const browser = await chromium.launch({ channel: 'chrome' });
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+  await ctx.addCookies(cookies);
+  const page = await ctx.newPage();
+  await page.goto('https://pmue.alpha.pingcode.live/admin/user/guests', { waitUntil: 'domcontentloaded' });
+  // SPA 加载慢：不要用 networkidle（必超时），用 domcontentloaded + waitForFunction 等目标文字出现
+  await page.waitForFunction(() => document.body.innerText.includes('访客'), null, { timeout: 30000 });
+  await page.screenshot({ path: 'shots/guest-list.png' });
+  await browser.close();
+})();
+```
+
+## 已确认的 alpha 功能入口路径
+| 功能 | 路径 |
+|---|---|
+| 登录跳转 | `/workspace/home/overview` |
+| 访客管理 | `/admin/user/guests`（添加/编辑弹窗含职位下拉、备注 0/128） |
+| 职位维护 | `/admin/user/jobs`（左侧菜单「职位维护」，不是 `/positions`） |
+| Insight 数据管理 | `/admin/product/insight/configuration/data-manage` → 「维度配置」tab → 新建（数据集下拉含工作项/产品需求/工单/工时） |
+
+## 坑
+- SPA 表格是 div 模拟，非 tr/td；`getByText(exact)` 常匹配 0，但 `boundingBox()` 有值，可作为定位依据。
+- 大图（2880x1440）加载需 ~8 秒，截图瞬间空白别误判坏图。
+- 职位维护页实测：产品经理职位 → 添加 → 搜「测试访客」（带访客标识）→ 确定 → 成员列表显示「访客测试访客」+访客标识，访客管理页职位列显示「产品经理」。
+
+## 图片落地
+截出的 PNG 存 `artifacts/pingcode-changelog/shots/`。
+按用户决定，最终由用户在 Wiki 编辑器手动上传；正文先留 `（截图：xxx）` 占位。
