@@ -2,7 +2,7 @@
 
 根据 PingCode 工作项或发布链接，自动生成产品「更新日志」并写入 PingCode Wiki 子页面的 AI Skill。
 
-一句话：给它工作项编号（如 `POR-13435`）或发布链接，它读完详情、参考空间内既有更新日志的版式，写好正文、在目标父页面下建子页面写入，并支持从测试环境截图。
+一句话：给它工作项编号（如 `XXX-12345`）或发布链接，它读完详情、参考空间内既有更新日志的版式，写好正文、在目标父页面下建子页面写入，并支持从测试环境截图。
 
 ## 功能
 
@@ -44,7 +44,7 @@ cp -R pingcode-changelog/SKILL.md pingcode-changelog/references pingcode-changel
 
 在工作对话里直接说：
 
-> 根据 POR-13435、WIK-20178 生成更新日志，写到 https://at.pingcode.com/wiki/spaces/YHSCOPY/pages/n8yWDm 的子页面下，截图从 alpha 环境截取。
+> 根据 XXX-12345、YYY-67890 生成更新日志，写到 https://at.pingcode.com/wiki/spaces/<空间>/pages/<父页面ID> 的子页面下，截图从 alpha 环境截取。
 
 Skill 会自动：读工作项 → 定版式 → 写正文 → 建子页面写入 → 校验编号/标题/图片。
 

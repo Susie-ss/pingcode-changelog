@@ -5,10 +5,10 @@
 
 ## 工作项
 ```bash
-pc pjm workitem get <short_id>            # 如 POR-13435，读详情/描述
+pc pjm workitem get <short_id>            # 如 XXX-12345，读详情/描述
 pc pjm workitem list                       # 无 release 过滤参数
 ```
-- short id（如 `nowoPI7S`）不能直接 `pc pjm release get`（404），发布链接内容靠浏览器读页面。
+- short id（如 `abc123`）不能直接 `pc pjm release get`（404），发布链接内容靠浏览器读页面。
 
 ## Wiki
 ```bash

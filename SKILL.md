@@ -44,7 +44,7 @@ metadata:
 ## 标准工作流
 
 ### 1. 收集输入
-- 工作项：`POR-13435`、`WIK-20178` 这类 short id；或发布链接 `https://at.pingcode.com/pjm/projects/POR/releases/<id>/workitems`
+- 工作项：`XXX-12345`、`YYY-67890` 这类 short id；或发布链接 `https://at.pingcode.com/pjm/projects/POR/releases/<id>/workitems`
 - 父页面：如 `https://at.pingcode.com/wiki/spaces/<SPACE>/pages/<parentShortId>`
 - 截图来源环境 + 登录账号密码（向用户要，不要写进 skill）
 
@@ -52,9 +52,9 @@ metadata:
 ```bash
 pc pjm workitem get <short_id>
 ```
-- 发布链接里的 `nowoPI7S` 这种短 ID **不能**直接 `pc pjm release get`（404），`pc pjm workitem list` 也无 release 过滤参数。
+- 发布链接里的 `abc123` 这种短 ID **不能**直接 `pc pjm release get`（404），`pc pjm workitem list` 也无 release 过滤参数。
 - 发布链接的内容**只能靠已登录浏览器打开页面读表格**识别（见 pitfalls）。
-- 描述为空的工作项（如 POR-13437）按标题 + 同批功能上下文写。
+- 描述为空的工作项（如 XXX-12347）按标题 + 同批功能上下文写。
 
 ### 3. 确定版式（务必先参考空间内既有页面）
 用 `pc wiki page list` / `get-content` 找同空间 6.x.0 更新日志详情页，确认标准结构：
@@ -110,7 +110,7 @@ pc wiki page get-content <pageId> --format-type block
 
 ## 快速操作说明
 
-1. 提供工作项编号（如 `POR-13435`）或发布链接 + Wiki 父页面链接。
+1. 提供工作项编号（如 `XXX-12345`）或发布链接 + Wiki 父页面链接。
 2. 说明是否需要截图、从哪个环境截（默认 alpha），并提供该环境的登录凭据（凭据由使用者自行提供，本 skill 不内置任何账号密码）。
 3. 用 `pc pjm workitem get` 读取工作项，参考空间内既有 6.x.0 更新日志确定版式，写好正文并以子页面写入目标父页面。
 4. 图片位置先留 `（截图：xxx）` 文字占位；在 Wiki 编辑器里手动上传对应截图、删掉占位文字即可。

@@ -62,7 +62,7 @@
               "type": "paragraph",
               "children": [
                 {
-                  "text": "职位维护支持添加访客"
+                  "text": "功能二"
                 }
               ]
             }
@@ -77,7 +77,7 @@
               "type": "paragraph",
               "children": [
                 {
-                  "text": "访客名片展示职位"
+                  "text": "功能三"
                 }
               ]
             }
@@ -249,7 +249,7 @@
     {
       "children": [
         {
-          "text": "职位维护支持添加访客"
+          "text": "功能二"
         }
       ],
       "key": "h_job",
@@ -308,7 +308,7 @@
     {
       "children": [
         {
-          "text": "访客名片展示职位"
+          "text": "功能三"
         }
       ],
       "key": "h_card",

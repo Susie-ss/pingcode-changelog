@@ -18,7 +18,7 @@
 - 结论：**插图只能用户在编辑器手动完成**，或需 file-upload 型浏览器工具 / System Events 授权。
 
 ## 3. 发布链接识别
-- `https://at.pingcode.com/pjm/projects/POR/releases/nowoPI7S/workitems`（发布 v6.14.0）含 3 个工作项：POR-13435 访客更多字段、POR-13436 职位维护支持添加访客、POR-13437 访客名片展示职位。
+- `https://at.pingcode.com/pjm/projects/POR/releases/abc123/workitems`（发布 vX.Y.Z）含 3 个工作项：XXX-12345 功能一、XXX-12346 功能二、XXX-12347 功能三。
 - CLI 读不到 发布→工作项 映射：短 ID `release get` 404，workitem list 无 release 过滤。
 - **只能靠已登录浏览器打开发布页面读表格**。
 
