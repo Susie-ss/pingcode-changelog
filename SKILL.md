@@ -1,7 +1,7 @@
 ---
 name: pingcode-changelog
 description: 根据 PingCode 工作项生成产品「更新日志」并写入 Wiki 子页面。工作项来源支持四种：编号、迭代属于（sprint）、发布属于（release）、标签属于（tag），全部通过 pc CLI 解析，无需浏览器读页面。覆盖：解析来源 → 读工作项 → 参考空间既有版式 → alpha 截图 → block 格式写入 → 回读核对。当用户要求「根据工作项/迭代/发布/标签生成更新日志」「写更新日志到 Wiki 某父页面下」时使用。
-version: 1.1.0
+version: 1.2.0
 category: 办公效率
 platforms:
   - workbuddy
@@ -47,7 +47,7 @@ metadata:
 - `pc whoami` 已登录 at 域（未登录时 `pc login` 或让用户给 PAT）。
 - 浏览器（仅可选）：四种工作项来源全用 CLI 读取，不依赖浏览器。浏览器只用于最终回读核对渲染，或用已登录浏览器打开发布/迭代页辅助人工确认。
 - 确认父页面 short id / 完整 id / space id。
-- alpha 环境截图需要登录态 cookie（访客/Insight 等功能在 alpha `https://pmue.alpha.pingcode.live/` 才可由截图账号操作）。
+- alpha 环境截图需要登录态 cookie（访客/Insight 等功能在 alpha 测试环境才可由截图账号操作，环境地址由使用者提供）。
 
 ## 标准工作流
 
@@ -55,7 +55,7 @@ metadata:
 - 工作项来源（四选一或组合）：
   - 编号：`XXX-12345`、`YYY-67890`
   - 迭代：迭代链接或名称（如 Sprint 30）
-  - 发布：发布链接或版本号（如 v6.14.0）
+  - 发布：发布链接或版本号（如 vX.Y.Z）
   - 标签：标签名（如「优先处理」）或标签链接
 - 父页面：如 `https://at.pingcode.com/wiki/spaces/<SPACE>/pages/<parentShortId>`
 - 截图来源环境 + 登录账号密码（向用户要，不要写进 skill）
@@ -85,7 +85,11 @@ pc pjm workitem list --project-id <PID> --tag-id <TID>
 
 - **必须带 `--project-id`**：`--sprint-id/--release-id/--tag-id` 单独用会 500。
 - **短 ID 不是 API ID**：链接里的短 ID 要先用对应 `list` 按名称换成完整 24 位 id。
-- `--identifier` 只认纯数字，不能带 `POR-` 前缀。
+- **⚠️ 必须加 `--include-archived`**（否则漏读历史工作项）：`workitem list` 默认只返回**未归档**工作项，已完成/已修复的历史项大量被归档。实测某迭代页面 68 条、默认 CLI 只返回 2 条（59 条归档）——不加这个参数会漏掉绝大多数工作项，产出错误更新日志。所有来源（迭代/发布/标签）读历史工作项都加：
+  ```bash
+  pc pjm workitem list --project-id <PID> --sprint-id <SID> --include-archived --include-deleted --page-size 100
+  ```
+- `--identifier` 只认纯数字，不能带项目前缀。
 - 描述为空的工作项按标题 + 同批功能上下文写。
 
 ### 3. 确定版式（务必先参考空间内既有页面）

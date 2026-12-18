@@ -5,7 +5,7 @@
 
 ## 工作项（四种来源，详见 references/workitem-sources.md）
 ```bash
-pc pjm workitem get <数字ID>              # 去前缀，只传数字；带 POR- 会报 invalid digit
+pc pjm workitem get <数字ID>              # 去前缀，只传数字；带项目前缀会报 invalid digit
 pc pjm project list --name "<项目名>"      # 先拿 project_id
 
 # 迭代来源

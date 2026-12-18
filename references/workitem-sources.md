@@ -24,7 +24,7 @@ pc pjm project list --name "PingCode"
 用户给 `XXX-12345`、`YYY-67890` 这种 `前缀-数字`：
 
 ```bash
-pc pjm workitem get 13435          # 注意：去掉前缀，只传数字
+pc pjm workitem get 12345          # 注意：去掉前缀，只传数字
 ```
 
 - `--identifier` 参数只认纯数字，传 `XXX-12345` 会报 `invalid digit found in string`。
@@ -44,16 +44,28 @@ pc pjm workitem list --project-id <PROJECT_ID> --sprint-id <SPRINT_ID>
 ```
 
 - sprint 详情 `pc pjm sprint get <id>` 可读 name / 起止时间 / 状态 / story points / 负责人。
-- 链接里的短 ID 不是 API ID：用 `sprint list` 按名称匹配拿完整 24 位 id。
+- 链接里的短 ID 不是 API ID：`sprint get <短ID>` 返回 404，`workitem list --sprint-id <短ID>` 返回 400「'sprint_id'不是有效的id」。
+- **关键坑（实测迭代链接）**：`sprint list` 的输出字段里**不含短 ID**，所以 `sprint list --name "<短ID>"` 查不到。必须先打开迭代链接，从页面顶部读出**显示名称**（如 `Sprint N`），再按名称反查：
+  ```bash
+  pc pjm sprint list --project-id <PID> --name "Sprint N"
+  # → <完整ID> | Sprint N | ...
+  pc pjm workitem list --project-id <PID> --sprint-id <完整ID>
+  ```
+- 若名称不确定，也可 `sprint list --project-id <PID> --page-size 100` 全量拉回来按 name 找，但迭代多时命名可能重复，优先用页面显示名精确匹配。
+- **⚠️ 必带 `--include-archived`（实测关键坑）**：`workitem list` 默认**只返回未归档工作项**，已完成/已修复的历史工作项大量被归档。实测某迭代页面显示 68 条，默认 CLI 只返回 2 条——因为其中 59 条是归档的。读迭代/发布/标签下的历史工作项**必须**：
+  ```bash
+  pc pjm workitem list --project-id <PID> --sprint-id <SID> --include-archived --include-deleted --page-size 100
+  ```
+  带参数后 `total` 从 2 变 68，与页面一致。这条适用于来源 2/3/4 的所有历史工作项读取。
 
 ## 来源 3：发布属于（release）
 
-用户给发布链接 `.../pjm/projects/POR/releases/<短ID>/workitems` 或发布名（如 "v6.14.0"）：
+用户给发布链接 `.../pjm/projects/<PROJ>/releases/<短ID>/workitems` 或发布名（如 "vX.Y.Z"）：
 
 ```bash
 # 1. 列出项目下 releases，按 name 匹配版本号，取完整 id
-pc pjm release list --project-id <PROJECT_ID> --name "v6.14.0"
-# 返回 values[]：{id, name, url, ...}  id 形如 6b223823736e6b1d261ab180
+pc pjm release list --project-id <PROJECT_ID> --name "vX.Y.Z"
+# 返回 values[]：{id, name, url, ...}  id 为 24 位完整 ID
 
 # 2. 读发布详情（可选）
 pc pjm release get <RELEASE_ID>

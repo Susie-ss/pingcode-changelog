@@ -23,7 +23,7 @@
 - 正确做法：`pc pjm release list --project-id <PID> --name "vX.Y.Z"` 拿完整 24 位 id，再 `pc pjm workitem list --project-id <PID> --release-id <RID>` 读出工作项。
 - `--release-id/--sprint-id/--tag-id` 必须同时带 `--project-id`，否则 500 内部错误。
 - 迭代、标签同理：`sprint list`/`tag list` 按名称取 id → `workitem list --sprint-id/--tag-id`。
-- `workitem get` 只认纯数字，不能带 `POR-` 前缀（`--identifier` 报 invalid digit）。
+- `workitem get` 只认纯数字，不能带项目前缀（`--identifier` 报 invalid digit）。
 
 ## 4. 「更新内容」有序列表结构
 - 历史更新日志用的是**一个** `numbered-list` 块，children 为多个 `list-item`。
