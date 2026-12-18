@@ -17,10 +17,13 @@
 - at 域重新登录会触发腾讯滑块验证码，自动化不可行。
 - 结论：**插图只能用户在编辑器手动完成**，或需 file-upload 型浏览器工具 / System Events 授权。
 
-## 3. 发布链接识别
-- `https://at.pingcode.com/pjm/projects/POR/releases/abc123/workitems`（发布 vX.Y.Z）含 3 个工作项：XXX-12345 功能一、XXX-12346 功能二、XXX-12347 功能三。
-- CLI 读不到 发布→工作项 映射：短 ID `release get` 404，workitem list 无 release 过滤。
-- **只能靠已登录浏览器打开发布页面读表格**。
+## 3. 发布/迭代/标签来源识别（已纠正）
+- 之前误判"CLI 读不到发布→工作项映射，只能靠浏览器"——**错误**。实测 CLI 完全支持，只是 ID 用法不对。
+- 链接里的短 ID（如 `abc123`）是前端 ID，**不是** Open API 的 release ID：`pc pjm release get <短ID>` 返回 404「资源路径错误」。
+- 正确做法：`pc pjm release list --project-id <PID> --name "vX.Y.Z"` 拿完整 24 位 id，再 `pc pjm workitem list --project-id <PID> --release-id <RID>` 读出工作项。
+- `--release-id/--sprint-id/--tag-id` 必须同时带 `--project-id`，否则 500 内部错误。
+- 迭代、标签同理：`sprint list`/`tag list` 按名称取 id → `workitem list --sprint-id/--tag-id`。
+- `workitem get` 只认纯数字，不能带 `POR-` 前缀（`--identifier` 报 invalid digit）。
 
 ## 4. 「更新内容」有序列表结构
 - 历史更新日志用的是**一个** `numbered-list` 块，children 为多个 `list-item`。

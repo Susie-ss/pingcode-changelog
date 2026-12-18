@@ -3,12 +3,26 @@
 安装：`npm install -g @pingcode/cli@next` → 命令名 **`pc`**（不是 pingcode），版本 `1.0.0-next.6`。
 登录态：`pc whoami`（at 域），未登录 `pc login` 或配置 PAT。
 
-## 工作项
+## 工作项（四种来源，详见 references/workitem-sources.md）
 ```bash
-pc pjm workitem get <short_id>            # 如 XXX-12345，读详情/描述
-pc pjm workitem list                       # 无 release 过滤参数
+pc pjm workitem get <数字ID>              # 去前缀，只传数字；带 POR- 会报 invalid digit
+pc pjm project list --name "<项目名>"      # 先拿 project_id
+
+# 迭代来源
+pc pjm sprint list --project-id <PID>              # 按 name 取 sprint id
+pc pjm workitem list --project-id <PID> --sprint-id <SID>
+
+# 发布来源
+pc pjm release list --project-id <PID> --name "vX.Y.Z"  # 取 release id
+pc pjm workitem list --project-id <PID> --release-id <RID>
+
+# 标签来源
+pc pjm tag list --project-id <PID>                     # 按 name 取 tag id
+pc pjm workitem list --project-id <PID> --tag-id <TID>
 ```
-- short id（如 `abc123`）不能直接 `pc pjm release get`（404），发布链接内容靠浏览器读页面。
+- `--sprint-id/--release-id/--tag-id` **必须带 `--project-id`**，单独用会 500。
+- 链接里的短 ID（如 `abc123`）不是 API ID：用对应 `list` 按名称换成完整 24 位 id；`release get <短ID>` 会 404。
+- 工作项来源解析全用 CLI，不依赖浏览器。
 
 ## Wiki
 ```bash

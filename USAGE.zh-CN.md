@@ -40,14 +40,19 @@ cp -R pingcode-changelog/SKILL.md pingcode-changelog/references pingcode-changel
    - 可执行命令是 `pc`，不是 `pingcode`
    - 验证：`pc --version` 应输出 `1.0.0-next.x`
 2. 登录 at 域：`pc whoami`；未登录 `pc login` 或配置 PAT。
-3. **已登录 at 域的浏览器 + 浏览器插件**（使用发布链接时必需）：发布链接里的工作项**只能靠浏览器打开发布页读表格识别**，CLI 读不到「发布 → 工作项」的映射（`pc pjm release get` 对短 ID 返回 404，`pc pjm workitem list` 无 release 过滤参数）。本项目用 WorkBuddy 浏览器插件连接用户已登录的 Chrome。若没有浏览器，只能靠人工提供工作项编号。浏览器也用于最终回读核对渲染。
-4. 准备 Wiki 父页面链接，从中取 space_id / parent_id。
+3. 准备 Wiki 父页面链接，从中取 space_id / parent_id。
+4. （可选）浏览器：仅用于最终回读核对渲染；四种来源的解析全部由 CLI 完成，不依赖浏览器。
 5. 如需截图：准备测试环境登录凭据（本 Skill 不内置任何账号密码，需使用者自行提供）。
 
 ## 四、使用流程（端到端）
 
-1. **提需求**：在对话里说「根据 XXX 生成更新日志写到 XX 父页面下，截图从 alpha 截」。
-2. **读素材**：Skill 用 `pc pjm workitem get <id>` 读详情；发布链接靠浏览器打开页面读表格识别。
+1. **提需求**：在对话里说「根据 XXX 生成更新日志写到 XX 父页面下，截图从 alpha 截」。工作项来源可以是编号 / 迭代 / 发布 / 标签。
+2. **解析来源、读素材**：全部用 CLI：
+   - 编号 → `pc pjm workitem get <数字ID>`
+   - 迭代 → `pc pjm sprint list --project-id <PID>` 取 id → `pc pjm workitem list --project-id <PID> --sprint-id <SID>`
+   - 发布 → `pc pjm release list --project-id <PID> --name "vX.Y.Z"` 取 id → `pc pjm workitem list --project-id <PID> --release-id <RID>`
+   - 标签 → `pc pjm tag list --project-id <PID>` 取 id → `pc pjm workitem list --project-id <PID> --tag-id <TID>`
+   - 细节见 `references/workitem-sources.md`；注意过滤参数必须带 `--project-id`，短 ID 要先用 list 换完整 ID。
 3. **定版式**：参考空间内既有 6.x.0 更新日志，确定「更新时间 + 更新内容有序列表 + 各功能二级标题/描述」结构。
 4. **写正文**：构造 block payload，创建子页面并写入。
    - 图片位置先留 `（截图：xxx）` 文字占位

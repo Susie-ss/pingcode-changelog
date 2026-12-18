@@ -6,12 +6,19 @@
 
 ## 功能
 
-- 读取工作项详情：`pc pjm workitem get <short_id>`
-- 识别发布链接里的工作项列表（靠已登录浏览器读页面）
-- 参考空间内既有 6.x.0 更新日志确定版式（更新时间 + 更新内容有序列表 + 每个功能二级标题/描述）
+根据一批工作项生成更新日志，工作项来源支持四种（全部用 `pc` CLI 读取，无需浏览器）：
+
+| 来源 | 用户给什么 | CLI 解析 |
+|---|---|---|
+| 工作项编号 | `XXX-12345` | `pc pjm workitem get 12345` |
+| 迭代属于 | 迭代链接 / 名称（如 Sprint 30） | `pc pjm sprint list` → `workitem list --sprint-id` |
+| 发布属于 | 发布链接 / 版本号（如 vX.Y.Z） | `pc pjm release list --name` → `workitem list --release-id` |
+| 标签属于 | 标签名（如 优先处理） | `pc pjm tag list` → `workitem list --tag-id` |
+
+- 参考空间内既有 6.x.0 更新日志确定版式（更新时间 + 更新内容有序列表 + 各功能二级标题/描述）
 - 以 `format_type: block` 构造 payload，创建 Wiki 子页面并写入正文
 - alpha 测试环境截图方案（独立 Node + playwright-core 注入登录 cookie）
-- 内置全部踩坑结论：图片永久显示、有序列表结构、发布链接识别、工具能力边界
+- 来源解析细节见 [`references/workitem-sources.md`](./references/workitem-sources.md)
 
 ## 安装
 
@@ -36,8 +43,8 @@ cp -R pingcode-changelog/SKILL.md pingcode-changelog/references pingcode-changel
 
 1. 全局安装 PingCode CLI：`npm install -g @pingcode/cli@next`（命令名是 `pc`，不是 `pingcode`）。
 2. 登录 PingCode at 域：`pc whoami` 确认；未登录用 `pc login` 或配置 PAT。
-3. **已登录 at 域的浏览器 + 浏览器插件**（使用发布链接时必需）：发布链接里的工作项**只能靠浏览器打开发布页读表格识别**，CLI 读不到「发布 → 工作项」的映射（`pc pjm release get` 对短 ID 返回 404，`pc pjm workitem list` 无 release 过滤参数）。本项目用 WorkBuddy 浏览器插件连接用户已登录的 Chrome。若没有浏览器，只能靠人工提供工作项编号。浏览器也用于最终回读核对渲染。
-4. 知道目标 Wiki 父页面的 space_id 与 parent_id。
+3. 知道目标 Wiki 父页面的 space_id 与 parent_id。
+4. （可选）浏览器：仅用于最终回读核对渲染；四种来源的解析全部由 CLI 完成，不依赖浏览器。
 5. 如需截图：提供测试环境（默认 alpha）的登录凭据，凭据由使用者自行提供，**本 skill 不内置任何账号密码**。
 
 ## 使用
@@ -46,9 +53,15 @@ cp -R pingcode-changelog/SKILL.md pingcode-changelog/references pingcode-changel
 
 > 根据 XXX-12345、YYY-67890 生成更新日志，写到 https://at.pingcode.com/wiki/spaces/<空间>/pages/<父页面ID> 的子页面下，截图从 alpha 环境截取。
 
-Skill 会自动：读工作项 → 定版式 → 写正文 → 建子页面写入 → 校验编号/标题/图片。
+也可以给迭代/发布/标签：
 
-完整步骤见 [`SKILL.md`](./SKILL.md)，命令速查见 [`references/cli-commands.md`](./references/cli-commands.md)。
+> 把 Sprint 30 迭代下的工作项写成更新日志，写到 XX 父页面下。
+> 把发布 vX.Y.Z 里的工作项生成更新日志。
+> 把「优先处理」标签的工作项整理成更新日志。
+
+Skill 会自动：解析来源 → 拿工作项 → 定版式 → 写正文 → 建子页面写入 → 校验编号/标题/图片。
+
+完整步骤见 [`SKILL.md`](./SKILL.md)，来源解析见 [`references/workitem-sources.md`](./references/workitem-sources.md)，命令速查见 [`references/cli-commands.md`](./references/cli-commands.md)。
 
 ## 图片说明（重要）
 
@@ -64,8 +77,10 @@ Skill 会自动：读工作项 → 定版式 → 写正文 → 建子页面写�
 pingcode-changelog/
 ├── SKILL.md                         # 技能主文档
 ├── README.md                        # 本文件
-├── LICENSE                          # MIT
+├── LICENSE.md                       # MIT
+├── USAGE.zh-CN.md                   # 中文操作说明
 ├── references/
+│   ├── workitem-sources.md          # 四种工作项来源解析（编号/迭代/发布/标签）
 │   ├── block-schema.md              # block payload schema
 │   ├── cli-commands.md              # pc CLI 命令速查
 │   ├── alpha-screenshot.md          # alpha 截图方案
