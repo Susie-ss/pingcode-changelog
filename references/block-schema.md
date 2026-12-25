@@ -77,15 +77,14 @@
 - `originUrl/thumbUrl` 指向真实 atlas 文件 ID 时，`curl -L` 能拿到 PNG；wiki 渲染时自动带 token。
 - **不要用** `pc attachments upload-file` 返回的 `download_url`（COS 临时签名，3h 过期）当正文图片——会坏图。
 
-## 占位与图片落地流程（用户决定：手动上传）
+## 占位与图片落地流程（自动化为主，手动为备选）
 
-正文里图片位置先写 paragraph 占位：`（截图：添加/编辑访客弹窗，展示职位下拉与备注输入）`。
-用户在 Wiki 编辑器里把该段替换为截图即可。占位文字不要写成空 `![image.png]()`（会生成坏图片块）。
+1. 自动化（推荐）：`python3 scripts/shot_upload.py run --url "<页面>" --out-dir shots --name step1.png` → 截图 + 上传 atlas，直接得到上文的 `image` 块，替换 payload 里对应的 `（截图：xxx）` 段落。首次需 `login` 一次。
+2. 手动备选：正文先写 paragraph 占位 `（截图：添加/编辑访客弹窗，展示职位下拉与备注输入）`，用户在 Wiki 编辑器里手动插图替换。
+- 占位文字不要写成空 `![image.png]()`（会生成坏图片块）。
 
 ## 参考成品
 
-一份完整成品示例（25 块：10 paragraph / 5 heading-two / 1 numbered-list / 1 block-quote / 8 image）为：
-- `examples/payload_ordered.json`（完整 block payload，已脱敏，可照此结构改写）
-- `examples/content.md`（对应的正文 Markdown 参考）
-
-本 skill 包内 `examples/` 即脱敏后的示例文件。
+完整成品（25 块：10 paragraph / 5 heading-two / 1 numbered-list / 1 block-quote / 8 image）：
+`~/Documents/Code/WorkBuddy/artifacts/pingcode-changelog/payload_ordered.json`
+正文 Markdown 参考：`~/Documents/Code/WorkBuddy/artifacts/pingcode-changelog/content.md`

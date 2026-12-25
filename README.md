@@ -65,11 +65,16 @@ Skill 会自动：解析来源 → 拿工作项 → 定版式 → 写正文 → 
 
 ## 图片说明（重要）
 
-正文里图片位置以 `（截图：xxx）` 文字占位，**截图由使用者在 Wiki 编辑器里手动上传**。
+**不要用 CLI 附件接口返回的 `download_url`**（3 小时过期的 COS 临时签名链接，用作正文图片会坏图）。永久图片必须是 `https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url`。
 
-原因：PingCode CLI 附件接口返回的 `download_url` 是 3 小时过期的 COS 临时签名链接，用作正文图片会坏图；永久图片需编辑器真实上传生成 atlas 文件 ID，而当前自动化工具链无法可靠完成这一步。详见 [`references/pitfalls.md`](./references/pitfalls.md)。
+`scripts/shot_upload.py` 提供自动化方案：Playwright 维护独立持久登录态 → 自动取上传凭证 JWT → 上传 atlas → 输出可直接拼进 payload 的 `image` 块：
 
-`scripts/upload_image.py` 提供一个可选的半自动方案（需使用者从浏览器复制上传凭证 token），默认不启用。
+```bash
+python3 scripts/shot_upload.py login                       # 首次人工登录 at 域一次
+python3 scripts/shot_upload.py run --url "<页面>" --out-dir shots --name step1.png
+```
+
+不想配置登录态时，正文用 `（截图：xxx）` 文字占位、由使用者在 Wiki 编辑器手动上传；`scripts/upload_image.py` 保留为手动传 JWT 的备选。详见 [`references/pitfalls.md`](./references/pitfalls.md)。
 
 ## 目录结构
 
@@ -86,8 +91,9 @@ pingcode-changelog/
 │   ├── alpha-screenshot.md          # alpha 截图方案
 │   └── pitfalls.md                  # 踩坑结论
 ├── scripts/
+│   ├── shot_upload.py               # 截图 + 自动取 JWT + 上传 atlas + 产出 image block
 │   ├── build_payload.py             # payload 派生 + 校验
-│   └── upload_image.py              # 可选：半自动上传图片
+│   └── upload_image.py              # 备选：手动传 JWT 上传图片
 └── examples/
     ├── payload_ordered.json         # 脱敏示例 payload
     └── content.md                   # 示例正文

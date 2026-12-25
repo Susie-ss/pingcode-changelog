@@ -49,28 +49,27 @@ cp -R pingcode-changelog/SKILL.md pingcode-changelog/references pingcode-changel
 1. **提需求**：在对话里说「根据 XXX 生成更新日志写到 XX 父页面下，截图从 alpha 截」。工作项来源可以是编号 / 迭代 / 发布 / 标签。
 2. **解析来源、读素材**：全部用 CLI：
    - 编号 → `pc pjm workitem get <数字ID>`
-   - 迭代 → `pc pjm sprint list --project-id <PID>` 取 id → `pc pjm workitem list --project-id <PID> --sprint-id <SID>`
-   - 发布 → `pc pjm release list --project-id <PID> --name "vX.Y.Z"` 取 id → `pc pjm workitem list --project-id <PID> --release-id <RID>`
-   - 标签 → `pc pjm tag list --project-id <PID>` 取 id → `pc pjm workitem list --project-id <PID> --tag-id <TID>`
-   - 细节见 `references/workitem-sources.md`；注意过滤参数必须带 `--project-id`，短 ID 要先用 list 换完整 ID。
+   - 迭代 → `pc pjm sprint list --project-id <PID> --name "<Sprint名>"` 取 id → `pc pjm workitem list --project-id <PID> --sprint-id <SID> --include-archived --include-deleted`
+   - 发布 → `pc pjm release list --project-id <PID> --name "vX.Y.Z"` 取 id → `pc pjm workitem list --project-id <PID> --release-id <RID> --include-archived --include-deleted`
+   - 标签 → `pc pjm tag list --project-id <PID>` 取 id → `pc pjm workitem list --project-id <PID> --tag-id <TID> --include-archived --include-deleted`
+   - **必带 `--include-archived --include-deleted`**，否则已完成/归档的历史工作项会被漏掉。细节见 `references/workitem-sources.md`；过滤参数必须带 `--project-id`，短 ID 要先用 list 换完整 ID。
 3. **定版式**：参考空间内既有 6.x.0 更新日志，确定「更新时间 + 更新内容有序列表 + 各功能二级标题/描述」结构。
-4. **写正文**：构造 block payload，创建子页面并写入。
-   - 图片位置先留 `（截图：xxx）` 文字占位
-5. **手动补图**：在 Wiki 编辑器里把占位文字替换为对应截图，上传。
+4. **截图 + 上传**：`python3 scripts/shot_upload.py login` 首次登录一次，之后 `python3 scripts/shot_upload.py run --url "<页面>" --out-dir shots --name step1.png` 得到永久图 URL 与 image block；不想配置登录态可留 `（截图：xxx）` 占位。
+5. **写正文**：构造 block payload（把 image block 放进对应位置），创建子页面并写入。
 6. **回读验证**：浏览器打开发布后的页面，核对编号 1–N、标题、图片渲染。
 
 ### 关键规则（已踩坑验证）
 
 - 「更新内容」必须是**唯一一个** `numbered-list` 块，children 里放多个 `list-item`；写成多个顶层列表会导致编号全是 1。
-- 图片**不要**用 CLI 附件的 `download_url`（COS 签名 3h 过期会坏图）；永久图片走编辑器手动上传生成 atlas ID，域名是 `atlas-rc.pingcode.com`。
+- 图片**不要**用 CLI 附件的 `download_url`（COS 签名 3h 过期会坏图）；永久图片走 `scripts/shot_upload.py` 上传 atlas 生成 ID，域名是 `atlas-rc.pingcode.com`。
 - 功能标题不带 `【】`；内容粒度到功能/步骤级，不到字段必填级。
 - `pc wiki page create` 的 `content` 不能为空——先放占位 paragraph 建页，再 `update-content` 覆盖。
 
-## 五、截图（可选）
+## 五、截图与上传（可选）
 
-- 稳定方案见 `references/alpha-screenshot.md`：独立 Node + playwright-core 注入登录 cookie。
+- 推荐：`scripts/shot_upload.py`（login / shot / upload / run），自动取 JWT 上传 atlas，输出 image block。登录态保存在 `~/.workbuddy/pingcode-changelog-auth/`，**不要提交到仓库**。
+- 旧方案见 `references/alpha-screenshot.md`：独立 Node + playwright-core 注入登录 cookie，只截图不上传。
 - alpha 功能入口：访客管理 `/admin/user/guests`、职位维护 `/admin/user/jobs`、Insight 数据管理 `/admin/product/insight/configuration/data-manage`。
-- 截图脚本产出的 cookie 文件请勿提交到仓库。
 
 ## 六、发布到 SkillHub（维护者用）
 

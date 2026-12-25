@@ -1,7 +1,7 @@
 ---
 name: pingcode-changelog
 description: 根据 PingCode 工作项生成产品「更新日志」并写入 Wiki 子页面。工作项来源支持四种：编号、迭代属于（sprint）、发布属于（release）、标签属于（tag），全部通过 pc CLI 解析，无需浏览器读页面。覆盖：解析来源 → 读工作项 → 参考空间既有版式 → alpha 截图 → block 格式写入 → 回读核对。当用户要求「根据工作项/迭代/发布/标签生成更新日志」「写更新日志到 Wiki 某父页面下」时使用。
-version: 1.2.0
+version: 1.3.0
 category: 办公效率
 platforms:
   - workbuddy
@@ -38,7 +38,7 @@ metadata:
 四种方式全部用 `pc` CLI 实现，不需要浏览器读页面。
 
 **两个硬决定（已验证，不要反复推翻）：**
-1. **截图走手动上传**（用户确认）：正文里图片位置先用文字占位 `（截图：xxx）`；PNG 由用户在 Wiki 编辑器里手动上传，或走 `scripts/upload_image.py` 半自动。不要用 CLI 附件的 COS 临时签名链接当正文图片——3 小时过期必坏图。
+1. **图片必须用 atlas 永久 URL**（`https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url`），不要用 CLI 附件的 COS 临时签名链接当正文图片——3 小时过期必坏图。永久图现在可通过 `scripts/shot_upload.py` 自动化完成（Playwright 持久登录态 → 自动取 JWT → 上传 atlas → 输出 image block）；若用户不想跑登录，仍可退回文字占位 `（截图：xxx）` 由编辑器手动上传。
 2. **「更新内容」是唯一一个 `numbered-list` 块**，children 里放多个 `list-item`（不是多个顶层 numbered-list）。
 
 ## 前置条件
@@ -128,10 +128,23 @@ pc wiki page get-content <pageId> --format-type block
 ```
 - 连续调用偶发 429 API 限流，脚本加重试即可忽略。
 
-### 6. 截图 + 图片落地（手动上传为准）
-- 截图脚本见 `references/alpha-screenshot.md`（独立 Node + playwright-core 注入 cookie，绕开 playwright-cli daemon 竞态）。
-- 图片最终由用户在编辑器手动上传；可选半自动方案见 `references/pitfalls.md`。
-- 浏览器验证渲染，注意大图加载需数秒，截图瞬间空白别误判坏图。
+### 6. 截图 + 图片落地（自动化，已打通）
+```bash
+# 首次：人工登录 at 域一次，Playwright 保存独立持久登录态到 ~/.workbuddy/pingcode-changelog-auth/
+python3 scripts/shot_upload.py login
+
+# 截图 + 上传一步到位，输出可直接拼进 payload 的 image block JSON
+python3 scripts/shot_upload.py run --url "<目标页面>" --out-dir shots --name step1.png --wait-text "目标文字"
+
+# 或分步：先截图，再上传已有 PNG
+python3 scripts/shot_upload.py shot --url "<目标页面>" --out shots/step1.png
+python3 scripts/shot_upload.py upload --file shots/step1.png --json
+```
+- 脚本在已登录页面上下文里自动 `fetch` 上传凭证 JWT，无需手动复制；登录态只在首次 `login` 需要人工过一次验证码。
+- 上传接口用 HTTP 200 包装业务错误码，脚本已显式校验 `code`。
+- 产出 `image` 块直接放进 payload 对应位置，替换 `（截图：xxx）` 占位；atlas 永久 URL 域名必须是 `atlas-rc.pingcode.com`。
+- 若用户不想跑登录，可退回 `（截图：xxx）` 文字占位由编辑器手动插图；旧版 `upload_image.py` 保留作手动 `--token` 备选。
+- 浏览器验证渲染时大图加载需数秒，截图瞬间空白别误判坏图。
 
 ## 文件索引
 
@@ -140,13 +153,14 @@ pc wiki page get-content <pageId> --format-type block
 - `references/alpha-screenshot.md` — alpha 环境截图脚本与入口路径
 - `references/workitem-sources.md` — **工作项四种来源解析**（编号/迭代/发布/标签，全 CLI）
 - `references/pitfalls.md` — 全部踩坑结论（图片机制/ID 转换/工具能力边界）
+- `scripts/shot_upload.py` — **截图 + 自动取 JWT + 上传 atlas + 产出 image block**（login / shot / upload / run）
 - `scripts/build_payload.py` — 从参考 payload 骨架改写出新 payload
-- `scripts/upload_image.py` — 半自动上传本地 PNG 到 atlas（需用户提供的上传凭证，默认不用）
+- `scripts/upload_image.py` — 旧版：手动传 JWT 上传本地 PNG（备选）
 
 ## 快速操作说明（给用户看）
 
 1. 给我工作项来源（编号 / 迭代 / 发布 / 标签，任选）+ Wiki 父页面链接。
 2. 告诉我要不要截图、从哪个环境截（默认 alpha），并提供该环境账号密码。
 3. 我用 CLI 解析来源拿到工作项、参考空间既有版式写好正文，写入父页面下的子页面。
-4. 图片位置先留 `（截图：xxx）` 占位，**你在 Wiki 编辑器里手动上传对应截图**、删掉占位文字即可。
+4. 首次使用截图脚本时，我先引导你跑一次 `python3 scripts/shot_upload.py login`（人工登录 at 域一次），之后截图 + 上传全自动，图片直接写进正文；不想配置登录态也可以走 `（截图：xxx）` 占位、你在编辑器手动上传。
 5. 你回链接给我，我核对编号 1-N、标题、图片是否正常。
