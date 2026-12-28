@@ -6,7 +6,7 @@
 ## 工作项（四种来源，详见 references/workitem-sources.md）
 ```bash
 pc pjm workitem get <数字ID>              # 去前缀，只传数字；带项目前缀会报 invalid digit
-pc pjm project list --name "<项目名>"      # 先拿 project_id
+pc pjm project list --keywords "<项目名>"  # 先拿 project_id（参数是 --keywords，不是 --name）
 
 # 迭代来源
 pc pjm sprint list --project-id <PID>              # 按 name 取 sprint id

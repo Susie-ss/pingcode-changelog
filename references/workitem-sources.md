@@ -10,7 +10,7 @@ CLI 全部支持，不需要浏览器读页面（之前"只能靠浏览器"的�
 
 ```bash
 pc pjm project list                 # 输出 values[]，按 name 找目标项目
-pc pjm project list --name "PingCode"
+pc pjm project list --keywords "<项目名或缩写>"
 # 取 values[].id 作为 <PROJECT_ID>
 ```
 

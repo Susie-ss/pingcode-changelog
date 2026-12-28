@@ -23,7 +23,7 @@
 """
 import argparse, json, sys, urllib.request, uuid, os
 
-UPLOAD_TPL = "https://atlas-rc.pingcode.com/file/upload?token={token}&scope=rich-editor-scope"
+UPLOAD_TPL = "https://atlas-rc.pingcode.com/file/upload?token={token}&scope=3"
 
 
 def upload_one(token, path):
@@ -52,14 +52,16 @@ def upload_one(token, path):
 
 
 def extract_id(obj):
-    # 常见结构：{data:{id/oid/fileId}} 或直接 {id}；不猜死，找不到就返回 None
-    for key in ("id", "oid", "fileId", "file_id", "atlasId"):
-        if isinstance(obj, dict):
-            if key in obj:
+    # 顶层 oid 是请求追踪号，真正的 atlas ID 在 data._id
+    if isinstance(obj, dict):
+        d = obj.get("data")
+        if isinstance(d, dict):
+            for key in ("_id", "id", "fileId", "atlasId"):
+                if d.get(key):
+                    return str(d[key])
+        for key in ("_id", "id", "fileId", "file_id", "atlasId"):
+            if obj.get(key):
                 return str(obj[key])
-            d = obj.get("data")
-            if isinstance(d, dict) and key in d:
-                return str(d[key])
     return None
 
 

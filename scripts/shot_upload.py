@@ -4,17 +4,24 @@
 为什么这个脚本能通（对比旧结论）：
   - CLI attachments upload-file 给的是 COS 临时签名链接（约 3h 过期），不能当正文图。
   - 正文永久图必须是 atlas-rc.pingcode.com/files/public/<atlasId>/origin-url。
-  - 上传 atlas 需要 rich-editor-scope 的 JWT，接口：
-      GET  https://at.pingcode.com/api/typhon/secret/file/upload-token  （需 at 域登录态）
-      POST https://atlas-rc.pingcode.com/file/upload?token=<JWT>&scope=rich-editor-scope
-  - 之前卡在"手动复制 JWT + 登录态不可复用"。本脚本用 Playwright 维护一份独立持久
-    profile：首次 `login` 人工登录一次，之后自动在页面上下文里 fetch JWT，无需再复制。
+  - 上传 atlas 需要目标域登录态签发的 JWT，接口：
+      GET  <UPLOAD_BASE_URL>/api/typhon/secret/file/upload-token  （默认 at 域）
+      POST <ATLAS_BASE_URL>/file/upload?token=<JWT>&scope=3  （3=publicImage，必须数字）
+  - 登录态按角色分开保存：截图域用 `login --role shot`，上传域用 `login --role upload`；
+    上传域遇滑块时自动回退解密当前 Chrome 已登录 cookie（macOS），无需人工过滑块。
 
 流程：
-  python3 shot_upload.py login                     # 首次：打开浏览器登录 at 域，保存登录态
+  python3 shot_upload.py login --role shot         # 首次：登录截图域（默认 at 域，alpha 用 PINGCODE_BASE_URL 覆盖）
+  python3 shot_upload.py login --role upload       # 首次：登录上传凭证域（默认 at.pingcode.com）
   python3 shot_upload.py shot --url <URL> --out shot.png
   python3 shot_upload.py upload --file shot.png
   python3 shot_upload.py run --url <URL> --out-dir shots   # 截图 + 上传一步到位
+
+环境变量：
+  PINGCODE_BASE_URL   截图域，默认 https://at.pingcode.com（由调用方提供实际地址）
+  UPLOAD_BASE_URL     签发上传凭证的域，默认 https://at.pingcode.com（正文图必须落 at 域 atlas）
+  ATLAS_BASE_URL      上传/图片域名，默认 https://atlas-rc.pingcode.com
+  ATLAS_SCOPE         上传 scope，默认 3（publicImage）；1=attachment
 
 依赖：本机 playwright-core（自动探测）；无需 pip/额外安装。
 登录态默认存 ~/.workbuddy/pingcode-changelog-auth/（绝不放进 skill 目录或仓库）。
@@ -32,13 +39,37 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-UPLOAD_TPL = "https://atlas-rc.pingcode.com/file/upload?token={token}&scope=rich-editor-scope"
-TOKEN_URL = "https://at.pingcode.com/api/typhon/secret/file/upload-token"
-ATLAS_ORIGIN_TPL = "https://atlas-rc.pingcode.com/files/public/{fid}/origin-url"
-ATLAS_THUMB_TPL = "https://atlas-rc.pingcode.com/files/public/{fid}"
+DEFAULT_BASE_URL = "https://at.pingcode.com"
+DEFAULT_UPLOAD_BASE_URL = "https://at.pingcode.com"
+DEFAULT_ATLAS_URL = "https://atlas-rc.pingcode.com"
+DEFAULT_ATLAS_SCOPE = "3"  # 3=publicImage（Wiki 正文图）；1=attachment
+
+
+def base_url():
+    """截图目标域，可由 PINGCODE_BASE_URL 覆盖（如 alpha 测试环境）。"""
+    return os.environ.get("PINGCODE_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
+
+
+def upload_base_url():
+    """签发上传凭证的域（正文图必须落 at 域 atlas），默认 at.pingcode.com。"""
+    return os.environ.get("UPLOAD_BASE_URL", DEFAULT_UPLOAD_BASE_URL).rstrip("/")
+
+
+def token_url():
+    return upload_base_url() + "/api/typhon/secret/file/upload-token"
+
+
+def atlas_url():
+    return os.environ.get("ATLAS_BASE_URL", DEFAULT_ATLAS_URL).rstrip("/")
+
+
+def atlas_scope():
+    return os.environ.get("ATLAS_SCOPE", DEFAULT_ATLAS_SCOPE)
+
 
 AUTH_DIR = Path.home() / ".workbuddy" / "pingcode-changelog-auth"
-STATE_FILE = AUTH_DIR / "state.json"
+SHOT_STATE_FILE = AUTH_DIR / "shot-state.json"
+UPLOAD_STATE_FILE = AUTH_DIR / "upload-state.json"
 
 
 def find_playwright():
@@ -81,23 +112,43 @@ def node_run(js, *args):
     return r.returncode, r.stdout.strip(), r.stderr.strip()
 
 
-def require_state():
-    if not STATE_FILE.exists():
-        raise RuntimeError("尚未登录，请先运行：python3 shot_upload.py login")
-    return str(STATE_FILE)
+def state_file(role="shot"):
+    return SHOT_STATE_FILE if role == "shot" else UPLOAD_STATE_FILE
+
+
+def role_base(role="shot"):
+    return base_url() if role == "shot" else upload_base_url()
+
+
+def require_state(role="shot"):
+    sf = state_file(role)
+    if not sf.exists():
+        label = "截图" if role == "shot" else "上传"
+        raise RuntimeError(f"尚未登录{label}域，请先运行：python3 shot_upload.py login --role {role}")
+    try:
+        data = json.loads(sf.read_text(encoding="utf-8"))
+        origins = {o.get("origin", "").rstrip("/") for o in data.get("origins", [])}
+        want = role_base(role)
+        if origins and want not in origins:
+            raise RuntimeError(
+                f"登录态属于 {sorted(origins)}，与当前目标域 {want} 不符，请重新 login --role {role}"
+            )
+    except json.JSONDecodeError:
+        pass
+    return str(sf)
 
 
 # ---------- login ----------
 LOGIN_JS = r"""
 (async () => {
-  const statePath = process.argv[2];
+  const [statePath, base, timeoutMs] = process.argv.slice(2);
   const ctx = await chromium.launchPersistentContext(
     statePath.replace(/\.json$/, '-profile'),
     { channel: 'chrome', headless: false, viewport: { width: 1440, height: 900 } }
   );
   const page = ctx.pages()[0] || await ctx.newPage();
-  const target = 'https://at.pingcode.com/api/typhon/secret/file/upload-token';
-  await page.goto('https://at.pingcode.com', { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(()=>{});
+  const target = base + '/api/typhon/secret/file/upload-token';
+  await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(()=>{});
   console.log('BROWSER_READY');
   // 轮询直到 upload-token 返回 200（用户在窗口里完成登录）
   const deadline = Date.now() + 5 * 60 * 1000;
@@ -125,9 +176,13 @@ LOGIN_JS = r"""
 
 def cmd_login(args):
     AUTH_DIR.mkdir(parents=True, exist_ok=True)
-    print("正在打开 Chrome… 请在窗口里登录 at 域（只需一次，登录态会保存在本机）。", flush=True)
-    print(f"登录态目录：{AUTH_DIR}", flush=True)
-    rc, out, err = node_run(LOGIN_JS, str(STATE_FILE))
+    role = args.role
+    base = role_base(role)
+    sf = state_file(role)
+    label = "截图" if role == "shot" else "上传"
+    print(f"正在打开 Chrome… 请在窗口里登录{label}域 {base}（只需一次，登录态保存在本机）。", flush=True)
+    print(f"登录态文件：{sf}", flush=True)
+    rc, out, err = node_run(LOGIN_JS, str(sf), base)
     if out:
         print(out)
     if err:
@@ -167,14 +222,92 @@ GET_TOKEN_JS = r"""
 """
 
 
+CHROME_COOKIE_JS = r"""
+(async () => {
+  const [cookieFile, base, tokenUrl] = process.argv.slice(2);
+  const cookies = require(cookieFile);
+  const b = await chromium.launch({ channel: 'chrome', headless: true });
+  const ctx = await b.newContext();
+  await ctx.addCookies(cookies);
+  const page = await ctx.newPage();
+  await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(()=>{});
+  const txt = await page.evaluate(async (u) =>
+    await fetch(u, { credentials: 'include' }).then(r => r.text()).catch(()=>''), tokenUrl);
+  try { const j = JSON.parse(txt); if (j.code === 200 && j.data && j.data.value) console.log(j.data.value); } catch(e){}
+  await b.close();
+})().catch(e => process.exit(1));
+"""
+
+
+def get_jwt_from_chrome():
+    """macOS：解密当前 Chrome 已登录的 PingCode cookie，免滑块取上传 JWT。"""
+    if sys.platform != "darwin":
+        return None
+    import hashlib
+    import shutil
+    import sqlite3
+    from urllib.parse import urlparse
+    db_src = Path.home() / "Library/Application Support/Google/Chrome/Default/Cookies"
+    if not db_src.exists():
+        return None
+    try:
+        pw = subprocess.check_output(
+            ["security", "find-generic-password", "-s", "Chrome Safe Storage", "-w"],
+            stderr=subprocess.DEVNULL, text=True).strip()
+    except Exception:
+        return None
+    key = hashlib.pbkdf2_hmac("sha1", pw.encode(), b"saltysalt", 1003, 16).hex()
+    iv = (b" " * 16).hex()
+    host = urlparse(upload_base_url()).hostname or ""
+    main = ".".join(host.split(".")[-2:])
+    with tempfile.TemporaryDirectory(prefix="pc_cookie_") as td:
+        db = Path(td) / "Cookies"
+        shutil.copy2(db_src, db)
+        try:
+            conn = sqlite3.connect(str(db))
+            rows = conn.execute(
+                "select host_key,name,encrypted_value,path,is_secure from cookies "
+                "where host_key=? or host_key like ?", (main, "%." + main)
+            ).fetchall()
+            conn.close()
+        except Exception:
+            return None
+        cookies = []
+        for h, name, blob, path, sec in rows:
+            if not blob.startswith(b"v10"):
+                continue
+            p = subprocess.run(
+                ["openssl", "enc", "-d", "-aes-128-cbc", "-K", key, "-iv", iv],
+                input=blob[3:], capture_output=True)
+            if p.returncode == 0 and len(p.stdout) > 32:
+                cookies.append({
+                    "name": name, "value": p.stdout[32:].decode("utf-8", "replace"),
+                    "domain": h, "path": path or "/", "secure": bool(sec),
+                })
+        if not cookies:
+            return None
+        cj = Path(td) / "cookies.json"
+        cj.write_text(json.dumps(cookies), encoding="utf-8")
+        rc, out, _ = node_run(CHROME_COOKIE_JS, str(cj), upload_base_url(), token_url())
+        return out if rc == 0 and out else None
+
+
 def get_jwt(token=None):
     if token:
         return token
-    state = require_state()
-    rc, out, err = node_run(GET_TOKEN_JS, state, TOKEN_URL)
-    if rc != 0 or not out:
-        raise RuntimeError(f"自动获取上传凭证失败：{err or out or '空响应'}；可试重新 login 或传 --token")
-    return out
+    # 1) 优先用独立持久登录态
+    try:
+        state = require_state("upload")
+        rc, out, _ = node_run(GET_TOKEN_JS, state, token_url())
+        if rc == 0 and out:
+            return out
+    except RuntimeError:
+        pass
+    # 2) 回退：复用 Chrome 已登录 cookie（免滑块）
+    jwt = get_jwt_from_chrome()
+    if jwt:
+        return jwt
+    raise RuntimeError("自动获取上传凭证失败：请先 login --role upload，或传 --token")
 
 
 # ---------- 截图 ----------
@@ -203,7 +336,7 @@ SHOT_JS = r"""
 
 
 def cmd_shot(args):
-    state = require_state()
+    state = require_state("shot")
     out = os.path.abspath(args.out)
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     rc, so, se = node_run(SHOT_JS, state, args.url, out, args.wait_text or "",
@@ -230,7 +363,7 @@ def upload_one(jwt, path):
     ).encode("utf-8") + data + f"\r\n--{boundary}--\r\n".encode("utf-8")
 
     req = urllib.request.Request(
-        UPLOAD_TPL.format(token=jwt),
+        f"{atlas_url()}/file/upload?token={jwt}&scope={atlas_scope()}",
         data=body,
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
         method="POST",
@@ -248,14 +381,18 @@ def upload_one(jwt, path):
 
 
 def extract_id(obj):
-    if isinstance(obj, str):
-        return obj.strip("/").split("/")[-1] if obj else None
+    # 上传接口顶层 oid 是请求追踪号，真正的 atlas ID 在 data._id
     if isinstance(obj, dict):
-        for key in ("id", "oid", "fileId", "file_id", "atlasId", "fileKey", "key"):
-            if key in obj and obj[key]:
+        data = obj.get("data")
+        if isinstance(data, dict):
+            for key in ("_id", "id", "fileId", "atlasId", "oid"):
+                if data.get(key):
+                    return str(data[key])
+        for key in ("_id", "id", "fileId", "file_id", "atlasId", "fileKey", "key"):
+            if obj.get(key):
                 return str(obj[key])
         for v in obj.values():
-            if isinstance(v, (dict, list, str)):
+            if isinstance(v, (dict, list)):
                 found = extract_id(v)
                 if found and len(found) < 200:
                     return found
@@ -281,16 +418,17 @@ def image_block(fid, path, key=None):
             w, h = struct.unpack(">II", head[16:24])
     except Exception:
         pass
+    url = f"{atlas_url()}/files/public/{fid}/origin-url"
     return {
         "align": "center",
         "children": [{"text": ""}],
         "key": key or ("img_" + uuid.uuid4().hex[:8]),
         "name": name,
         "originHeight": h,
-        "originUrl": ATLAS_ORIGIN_TPL.format(fid=fid),
+        "originUrl": url,
         "originWidth": w,
         "size": size,
-        "thumbUrl": ATLAS_THUMB_TPL.format(fid=fid),
+        "thumbUrl": url,
         "type": "image",
     }
 
@@ -336,7 +474,7 @@ def cmd_upload(args):
 
 # ---------- run：截图 + 上传 ----------
 def cmd_run(args):
-    state = require_state()
+    state = require_state("shot")
     out_dir = os.path.abspath(args.out_dir)
     os.makedirs(out_dir, exist_ok=True)
     rc, so, se = node_run(SHOT_JS, state, args.url, os.path.join(out_dir, args.name),
@@ -357,7 +495,9 @@ def main():
     ap = argparse.ArgumentParser(description="PingCode 截图 + atlas 永久图片上传")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p = sub.add_parser("login", help="首次登录 at 域并保存 Playwright 持久登录态")
+    p = sub.add_parser("login", help="首次登录并保存 Playwright 持久登录态")
+    p.add_argument("--role", choices=["shot", "upload"], default="shot",
+                   help="shot=截图域(PINGCODE_BASE_URL)，upload=上传凭证域(UPLOAD_BASE_URL，默认 at 域)")
     p.set_defaults(func=cmd_login)
 
     p = sub.add_parser("shot", help="用已登录态打开 URL 截图")

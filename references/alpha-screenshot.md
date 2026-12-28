@@ -41,8 +41,7 @@ const ALPHA_BASE_URL = process.env.ALPHA_BASE_URL || 'https://<alpha域名>'; //
 ## 坑
 - SPA 表格是 div 模拟，非 tr/td；`getByText(exact)` 常匹配 0，但 `boundingBox()` 有值，可作为定位依据。
 - 大图（2880x1440）加载需 ~8 秒，截图瞬间空白别误判坏图。
-- 职位维护页实测：产品经理职位 → 添加 → 搜「测试访客」（带访客标识）→ 确定 → 成员列表显示「访客测试访客」+访客标识，访客管理页职位列显示「产品经理」。
+- 页面中列出的路径与文案仅作示例；实际执行时以调用方提供的截图域为准，按工作项内容在页面上自行定位目标功能。
 
 ## 图片落地
-截出的 PNG 存 `artifacts/pingcode-changelog/shots/`。
-按用户决定，最终由用户在 Wiki 编辑器手动上传；正文先留 `（截图：xxx）` 占位。
+截图域由此处 `ALPHA_BASE_URL` 提供；实际执行可直接用 `scripts/shot_upload.py run --url "<页面>"`，它会同时完成截图与 atlas 上传，输出可拼入 payload 的 `image` 块（上传凭证域默认 `at.pingcode.com`，由 `UPLOAD_BASE_URL` 覆盖）。若只需纯截图，PNG 存 `artifacts/pingcode-changelog/shots/`，正文先留 `（截图：xxx）` 占位由用户在编辑器手动上传。

@@ -15,9 +15,9 @@
 | 发布属于 | 发布链接 / 版本号（如 vX.Y.Z） | `pc pjm release list --name` → `workitem list --release-id` |
 | 标签属于 | 标签名（如 优先处理） | `pc pjm tag list` → `workitem list --tag-id` |
 
-- 参考空间内既有 6.x.0 更新日志确定版式（更新时间 + 更新内容有序列表 + 各功能二级标题/描述）
-- 以 `format_type: block` 构造 payload，创建 Wiki 子页面并写入正文
-- alpha 测试环境截图方案（独立 Node + playwright-core 注入登录 cookie）
+- 参考空间内既有更新日志确定版式（更新时间 + 更新内容有序列表 + 各功能二级标题/描述）
+- 以 `format_type: block` 构造 payload，写入指定 Wiki 页面
+- 可选截图：截图域、上传凭证域、目标 Wiki 页均由调用方提供，不写死；脚本根据工作项在截图域自主定位功能页，截图后自动上传 atlas 生成永久图
 - 来源解析细节见 [`references/workitem-sources.md`](./references/workitem-sources.md)
 
 ## 安装
@@ -45,13 +45,13 @@ cp -R pingcode-changelog/SKILL.md pingcode-changelog/references pingcode-changel
 2. 登录 PingCode at 域：`pc whoami` 确认；未登录用 `pc login` 或配置 PAT。
 3. 知道目标 Wiki 父页面的 space_id 与 parent_id。
 4. （可选）浏览器：仅用于最终回读核对渲染；四种来源的解析全部由 CLI 完成，不依赖浏览器。
-5. 如需截图：提供测试环境（默认 alpha）的登录凭据，凭据由使用者自行提供，**本 skill 不内置任何账号密码**。
+5. 如需截图：提供截图域地址与登录凭据（可复用已登录浏览器），**本 skill 不预设任何环境地址，也不内置账号密码**。
 
 ## 使用
 
 在工作对话里直接说：
 
-> 根据 XXX-12345、YYY-67890 生成更新日志，写到 https://at.pingcode.com/wiki/spaces/<空间>/pages/<父页面ID> 的子页面下，截图从 alpha 环境截取。
+> 根据 XXX-12345、YYY-67890 生成更新日志，写到 <Wiki 页面链接>；需要截图，截图域是 <截图域地址>。
 
 也可以给迭代/发布/标签：
 
@@ -65,16 +65,20 @@ Skill 会自动：解析来源 → 拿工作项 → 定版式 → 写正文 → 
 
 ## 图片说明（重要）
 
-**不要用 CLI 附件接口返回的 `download_url`**（3 小时过期的 COS 临时签名链接，用作正文图片会坏图）。永久图片必须是 `https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url`。
+**不要用 CLI 附件接口返回的 `download_url`**（约 3 小时过期的 COS 临时签名链接，用作正文图片会坏图）。永久图片走 atlas：`https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url`。
 
-`scripts/shot_upload.py` 提供自动化方案：Playwright 维护独立持久登录态 → 自动取上传凭证 JWT → 上传 atlas → 输出可直接拼进 payload 的 `image` 块：
+`scripts/shot_upload.py` 提供自动化方案：截图域与上传凭证域分离、均由调用方提供 → 自动取上传凭证 JWT（遇登录滑块可回退复用 macOS Chrome 已登录 cookie）→ 上传 atlas → 输出可直接拼进 payload 的 `image` 块：
 
 ```bash
-python3 scripts/shot_upload.py login                       # 首次人工登录 at 域一次
-python3 scripts/shot_upload.py run --url "<页面>" --out-dir shots --name step1.png
+# 所有地址由调用方提供，不写死
+PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py login --role shot     # 可选
+UPLOAD_BASE_URL="<上传凭证域>" python3 scripts/shot_upload.py login --role upload  # 可选
+PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py run --url "<页面>" --out-dir shots --name step1.png --json
 ```
 
-不想配置登录态时，正文用 `（截图：xxx）` 文字占位、由使用者在 Wiki 编辑器手动上传；`scripts/upload_image.py` 保留为手动传 JWT 的备选。详见 [`references/pitfalls.md`](./references/pitfalls.md)。
+环境变量：`PINGCODE_BASE_URL`（截图域）、`UPLOAD_BASE_URL`（默认 `https://at.pingcode.com`）、`ATLAS_BASE_URL` / `ATLAS_SCOPE`（默认 `3` = publicImage）。上传 scope 必须是数字，atlas ID 取 `data._id`，`originUrl` 与 `thumbUrl` 都必须带 `/origin-url`。
+
+不想配置自动化时，正文用 `（截图：xxx）` 文字占位由使用者手动上传；`scripts/upload_image.py` 保留为手动传 JWT 的备选。详见 [`references/pitfalls.md`](./references/pitfalls.md)。
 
 ## 目录结构
 

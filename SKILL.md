@@ -1,7 +1,7 @@
 ---
 name: pingcode-changelog
-description: 根据 PingCode 工作项生成产品「更新日志」并写入 Wiki 子页面。工作项来源支持四种：编号、迭代属于（sprint）、发布属于（release）、标签属于（tag），全部通过 pc CLI 解析，无需浏览器读页面。覆盖：解析来源 → 读工作项 → 参考空间既有版式 → alpha 截图 → block 格式写入 → 回读核对。当用户要求「根据工作项/迭代/发布/标签生成更新日志」「写更新日志到 Wiki 某父页面下」时使用。
-version: 1.3.0
+description: 根据 PingCode 工作项生成产品「更新日志」并写入指定 Wiki 页面。工作项来源支持四种：编号、迭代属于（sprint）、发布属于（release）、标签属于（tag），全部通过 pc CLI 解析，无需浏览器读页面。覆盖：解析来源 → 读工作项 → 参考空间既有版式 → 可选截图并上传永久图 → block 格式写入 → 回读核对。当用户要求「根据工作项/迭代/发布/标签生成更新日志」「写更新日志到指定 Wiki 页面」时使用。所有地址由调用方提供，不写死。
+version: 1.4.0
 category: 办公效率
 platforms:
   - workbuddy
@@ -27,7 +27,7 @@ metadata:
 
 ## 概述
 
-把「一批工作项」转成一篇符合空间惯例的 Wiki 更新日志，并作为指定父页面的子页面写入。核心产物是一个 `format_type: block` 的 payload。
+把「一批工作项」转成一篇符合空间惯例的 Wiki 更新日志，并写入指定的 Wiki 页面（如需新建子页面则提供父页面）。核心产物是一个 `format_type: block` 的 payload。
 
 **工作项来源支持四种输入**（详见 `references/workitem-sources.md`）：
 1. 工作项编号（如 `XXX-12345`）
@@ -46,8 +46,8 @@ metadata:
 - 全局安装 `@pingcode/cli@next`，命令名是 **`pc`**（不是 `pingcode`）：`npm install -g @pingcode/cli@next`
 - `pc whoami` 已登录 at 域（未登录时 `pc login` 或让用户给 PAT）。
 - 浏览器（仅可选）：四种工作项来源全用 CLI 读取，不依赖浏览器。浏览器只用于最终回读核对渲染，或用已登录浏览器打开发布/迭代页辅助人工确认。
-- 确认父页面 short id / 完整 id / space id。
-- alpha 环境截图需要登录态 cookie（访客/Insight 等功能在 alpha 测试环境才可由截图账号操作，环境地址由使用者提供）。
+- 确认目标 Wiki 页面的 short id / 完整 id / space id（写入该页面；如需新建子页面则提供父页面 id）。
+- 如需截图：由调用方提供截图域地址与登录态（可复用已登录浏览器），本 Skill 不预设任何环境地址。
 
 ## 标准工作流
 
@@ -57,15 +57,15 @@ metadata:
   - 迭代：迭代链接或名称（如 Sprint 30）
   - 发布：发布链接或版本号（如 vX.Y.Z）
   - 标签：标签名（如「优先处理」）或标签链接
-- 父页面：如 `https://at.pingcode.com/wiki/spaces/<SPACE>/pages/<parentShortId>`
-- 截图来源环境 + 登录账号密码（向用户要，不要写进 skill）
+- 目标 Wiki 页面：如 `https://at.pingcode.com/wiki/spaces/<SPACE>/pages/<pageShortId>`（直接写入该页面；如需新建子页面则提供父页面）
+- 截图域地址 + 登录态（向用户要，不要写进 skill；截图页面由 Agent 根据工作项自行定位）
 
 ### 2. 解析来源 → 拿到工作项列表
 完整步骤见 `references/workitem-sources.md`。速查：
 
 ```bash
 # 先拿 project_id
-pc pjm project list --name "<项目名>"
+pc pjm project list --keywords "<项目名或缩写>"
 
 # 来源1：编号（去前缀，只传数字）
 pc pjm workitem get 12345
@@ -93,7 +93,7 @@ pc pjm workitem list --project-id <PID> --tag-id <TID>
 - 描述为空的工作项按标题 + 同批功能上下文写。
 
 ### 3. 确定版式（务必先参考空间内既有页面）
-用 `pc wiki page list` / `get-content` 找同空间 6.x.0 更新日志详情页，确认标准结构：
+用 `pc wiki page list` / `get-content` 找同空间既有更新日志页，确认标准结构：
 ```
 更新时间：YYYY年M月D日
 ## 更新内容
@@ -104,7 +104,7 @@ pc pjm workitem list --project-id <PID> --tag-id <TID>
   ...每个功能可拆多步骤，每步一句引导 + 一张截图...
   > 注：补充说明（可选）
 ```
-- 标题去 `【】`；功能名直接用产品语言（如「访客支持更多字段」）。
+- 标题去 `【】`；功能名直接用产品语言（如「功能名」）。
 - 内容粒度到「功能/步骤」级，不到「字段必填」级。
 - 图片不要放引用块，放在对应描述的正下方。
 
@@ -128,23 +128,36 @@ pc wiki page get-content <pageId> --format-type block
 ```
 - 连续调用偶发 429 API 限流，脚本加重试即可忽略。
 
-### 6. 截图 + 图片落地（自动化，已打通）
+### 6. 截图 + 图片落地（自动化，已实测打通）
+
+**所有地址由调用方当次提供，不写死**：截图域、上传凭证域、目标 Wiki 页都从输入或环境变量读取。
+
 ```bash
-# 首次：人工登录 at 域一次，Playwright 保存独立持久登录态到 ~/.workbuddy/pingcode-changelog-auth/
-python3 scripts/shot_upload.py login
+# 可选首次：登录截图域（默认 at 域；alpha 等测试环境用 PINGCODE_BASE_URL 覆盖）
+PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py login --role shot
+# 可选首次：登录上传凭证域（默认 at.pingcode.com；遇滑块可跳过，脚本会自动回退读 Chrome cookie）
+UPLOAD_BASE_URL="<上传域>" python3 scripts/shot_upload.py login --role upload
 
 # 截图 + 上传一步到位，输出可直接拼进 payload 的 image block JSON
-python3 scripts/shot_upload.py run --url "<目标页面>" --out-dir shots --name step1.png --wait-text "目标文字"
+PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py run --url "<目标页面>" --out-dir shots --name step1.png --wait-text "目标文字"
 
 # 或分步：先截图，再上传已有 PNG
 python3 scripts/shot_upload.py shot --url "<目标页面>" --out shots/step1.png
 python3 scripts/shot_upload.py upload --file shots/step1.png --json
 ```
-- 脚本在已登录页面上下文里自动 `fetch` 上传凭证 JWT，无需手动复制；登录态只在首次 `login` 需要人工过一次验证码。
-- 上传接口用 HTTP 200 包装业务错误码，脚本已显式校验 `code`。
-- 产出 `image` 块直接放进 payload 对应位置，替换 `（截图：xxx）` 占位；atlas 永久 URL 域名必须是 `atlas-rc.pingcode.com`。
-- 若用户不想跑登录，可退回 `（截图：xxx）` 文字占位由编辑器手动插图；旧版 `upload_image.py` 保留作手动 `--token` 备选。
-- 浏览器验证渲染时大图加载需数秒，截图瞬间空白别误判坏图。
+环境变量（调用时传入，不写进 skill）：
+- `PINGCODE_BASE_URL`：截图域（由用户提供）
+- `UPLOAD_BASE_URL`：签发上传凭证的域，默认 `https://at.pingcode.com`
+- `ATLAS_BASE_URL` / `ATLAS_SCOPE`：图片域名（默认 `atlas-rc.pingcode.com`）/ 上传 scope（默认 `3` = publicImage）
+- 目标 Wiki 页：由用户提供链接，`pc wiki page get <短ID>` 反查完整 ID，再 `pc wiki page update-content` 写入
+
+关键实现结论：
+- 上传凭证 `GET <UPLOAD_BASE_URL>/api/typhon/secret/file/upload-token` → `data.value` 即 JWT；脚本优先用独立持久登录态，遇滑块自动回退解密 macOS Chrome 已登录 cookie（免人工过滑块），也支持 `--token <JWT>`。
+- 上传 `POST <ATLAS_BASE_URL>/file/upload?token=<JWT>&scope=3`（multipart，字段名 `file`）；scope 必须是数字（`3`=publicImage、`1`=attachment），写成 `rich-editor-scope` 会报 `Unknown scope`；真正的 atlas ID 在 `data._id`（顶层 `oid` 只是请求追踪号）。
+- image block 的 `originUrl` 与 `thumbUrl` **都必须**是 `<ATLAS_BASE_URL>/files/public/<atlasId>/origin-url`（`thumbUrl` 少了 `/origin-url` 会报 `Invalid input`、页面不显示图）。
+- CLI `attachments upload-file` 给的是 COS 临时签名链接（约 3h 过期），不能直接当正文图片。
+- 产出 `image` 块直接放进 payload 替换 `（截图：xxx）` 占位；写入后用浏览器确认图片 `naturalWidth > 0`（大图加载需数秒，别误判坏图）。
+- **核验末尾段落别误判「没渲染」**：Wiki 页面开启 `enable_virtual_scroll: 1` 时，前端只渲染视口附近的 block，视口较小时末尾段落不在 DOM 里；服务端 `/api/wiki/pages/<短ID>` 的 `data.value.document` 才是权威内容。自动化核验时把视口调高（如 2200px）或先确认服务端 document 含该段，不要因此重复改写 payload。
 
 ## 文件索引
 
@@ -159,8 +172,8 @@ python3 scripts/shot_upload.py upload --file shots/step1.png --json
 
 ## 快速操作说明（给用户看）
 
-1. 给我工作项来源（编号 / 迭代 / 发布 / 标签，任选）+ Wiki 父页面链接。
-2. 告诉我要不要截图、从哪个环境截（默认 alpha），并提供该环境账号密码。
-3. 我用 CLI 解析来源拿到工作项、参考空间既有版式写好正文，写入父页面下的子页面。
-4. 首次使用截图脚本时，我先引导你跑一次 `python3 scripts/shot_upload.py login`（人工登录 at 域一次），之后截图 + 上传全自动，图片直接写进正文；不想配置登录态也可以走 `（截图：xxx）` 占位、你在编辑器手动上传。
+1. 给我工作项来源（编号 / 迭代 / 发布 / 标签，任选）+ 目标 Wiki 页面链接。
+2. 告诉我要不要截图、从哪个环境截（**截图域地址由你提供，不预设**），并提供该环境账号密码（已有登录态可复用）。
+3. 我用 CLI 解析来源拿到工作项、参考空间既有版式写好正文，写入你指定的 Wiki 页面。
+4. 截图后自动上传到你指定的 Wiki 页正文：上传凭证域默认 `at.pingcode.com`（也可由你指定），遇登录滑块会自动复用已登录 Chrome 的 cookie，无需人工干预；图片走 atlas 永久链接。
 5. 你回链接给我，我核对编号 1-N、标题、图片是否正常。

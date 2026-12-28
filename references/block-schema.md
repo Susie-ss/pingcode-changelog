@@ -69,17 +69,18 @@
   "originUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url",
   "originWidth": 2880,
   "size": 187453,
-  "thumbUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>",
+  "thumbUrl": "https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url",
   "type": "image"
 }
 ```
 - **永久图片 URL 域名是 `atlas-rc.pingcode.com`**（不是 `atlas.pingcode.com`）。
-- `originUrl/thumbUrl` 指向真实 atlas 文件 ID 时，`curl -L` 能拿到 PNG；wiki 渲染时自动带 token。
+- `originUrl` 与 `thumbUrl` **都必须带 `/origin-url`**：Wiki 渲染器把 `thumbUrl` 作为 `<img src>` 并自动附加 `?token=...`，若写成 `.../files/public/<atlasId>` 会报 `400400 Invalid input` 且图片不显示。
+- `<atlasId>` 取上传响应的 `data._id`（顶层 `oid` 只是请求追踪号）；`curl -L` 能拿到 PNG，Wiki 渲染时自动带 public-image token。
 - **不要用** `pc attachments upload-file` 返回的 `download_url`（COS 临时签名，3h 过期）当正文图片——会坏图。
 
 ## 占位与图片落地流程（自动化为主，手动为备选）
 
-1. 自动化（推荐）：`python3 scripts/shot_upload.py run --url "<页面>" --out-dir shots --name step1.png` → 截图 + 上传 atlas，直接得到上文的 `image` 块，替换 payload 里对应的 `（截图：xxx）` 段落。首次需 `login` 一次。
+1. 自动化（推荐）：`PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py run --url "<页面>" --out-dir shots --name step1.png` → 截图 + 上传 atlas，直接得到上文的 `image` 块，替换 payload 里对应的 `（截图：xxx）` 段落。截图域与上传域都由调用方提供，上传凭证优先自动复用 Chrome 登录态，遇滑块免人工。
 2. 手动备选：正文先写 paragraph 占位 `（截图：添加/编辑访客弹窗，展示职位下拉与备注输入）`，用户在 Wiki 编辑器里手动插图替换。
 - 占位文字不要写成空 `![image.png]()`（会生成坏图片块）。
 
