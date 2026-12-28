@@ -69,7 +69,7 @@ Skill 会自动：解析来源 → 拿工作项 → 定版式 → 写正文 → 
 
 **不要用 CLI 附件接口返回的 `download_url`**（约 3 小时过期的 COS 临时签名链接，用作正文图片会坏图）。永久图片走 atlas：`https://atlas-rc.pingcode.com/files/public/<atlasId>/origin-url`。
 
-`scripts/shot_upload.py` 提供自动化方案：截图域与上传凭证域分离、均由调用方提供 → 自动取上传凭证 JWT（遇登录滑块可回退复用 macOS Chrome 已登录 cookie）→ 上传 atlas → 输出可直接拼进 payload 的 `image` 块：
+`scripts/shot_upload.py` 提供自动化方案：截图域与上传凭证域分离、均由调用方提供 → 用独立持久登录态取上传凭证 JWT（不读取系统浏览器 cookie）→ 上传 atlas → 输出可直接拼进 payload 的 `image` 块：
 
 ```bash
 # 所有地址由调用方提供，不写死

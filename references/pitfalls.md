@@ -11,8 +11,8 @@
 ## 2. 编辑器上传自动化的历史障碍与绕法
 - 浏览器插件工具集：无 JS 执行 / 无 file input 上传 / 无 cookie 读取 / 无真实粘贴 → **绕法：改用 Playwright 独立进程**，不走插件工具。
 - 系统剪贴板合成粘贴 / System Events 原生文件对话框 `-10004` / `pbpaste` 拦截 → **绕法：不走编辑器 UI，直接调 atlas 上传接口**。
-- 早期误判「Chrome cookie 解密失败、必须人工过滑块」→ **已纠正**：直接复制系统 Chrome profile 会失败，但 macOS 上 v10 加密的 cookie 可用钥匙串 `Chrome Safe Storage` + PBKDF2-HMAC-SHA1(1003 次) + AES-128-CBC（IV=16 空格）解密，去掉前 32 字节域校验头后注入 Playwright 即可。`scripts/shot_upload.py` 已内置这条免滑块回退路径。
-- at 域登录触发腾讯滑块时，无需人工过滑块：脚本优先用独立持久登录态，失败则自动解密当前 Chrome 已登录 cookie 取 JWT；也支持 `--token <JWT>` 手动传。
+- 登录态使用 Playwright 独立持久 profile（`login --role shot|upload`），**仅访问脚本自身保存的登录态，不访问系统浏览器数据或系统凭据**。
+- 上传域登录触发滑块时：重新运行 `login --role upload` 在浏览器窗口完成验证，或手动传 `--token <JWT>`。
 - 上传凭证接口 `GET <UPLOAD_BASE_URL>/api/typhon/secret/file/upload-token` 需目标域登录态，返回 `data.value` 即 JWT；上传 `POST <ATLAS_BASE_URL>/file/upload?token=<JWT>&scope=3`（multipart，字段名 `file`）。
 - **scope 必须是数字**：`3`=publicImage（Wiki 正文图）、`1`=attachment；写成 `rich-editor-scope` 等字符串会报 `400400 Unknown scope`。
 - **ID 坑**：上传响应顶层 `oid` 只是请求追踪号，真正的 atlas ID 在 `data._id`；图片块 `originUrl` 和 `thumbUrl` 都必须写成 `<ATLAS_BASE_URL>/files/public/<atlasId>/origin-url`，`thumbUrl` 少了 `/origin-url` 会报 `400400 Invalid input` 且页面图片不显示。

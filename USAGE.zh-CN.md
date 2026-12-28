@@ -82,7 +82,7 @@ cp -R pingcode-changelog/SKILL.md pingcode-changelog/references pingcode-changel
 | `ATLAS_BASE_URL` / `ATLAS_SCOPE` | 图片落地域与上传 scope | `https://atlas-rc.pingcode.com` / `3`（publicImage） |
 
 ```bash
-# 分别保存截图域与上传域登录态（可选；遇登录滑块可复用本机 Chrome 已登录 cookie）
+# 分别保存截图域与上传域登录态（首次各运行一次；遇滑块请在打开的窗口里完成验证）
 PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py login --role shot
 UPLOAD_BASE_URL="<上传凭证域>" python3 scripts/shot_upload.py login --role upload
 

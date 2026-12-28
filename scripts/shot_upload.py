@@ -8,7 +8,8 @@
       GET  <UPLOAD_BASE_URL>/api/typhon/secret/file/upload-token  （默认 at 域）
       POST <ATLAS_BASE_URL>/file/upload?token=<JWT>&scope=3  （3=publicImage，必须数字）
   - 登录态按角色分开保存：截图域用 `login --role shot`，上传域用 `login --role upload`；
-    上传域遇滑块时自动回退解密当前 Chrome 已登录 cookie（macOS），无需人工过滑块。
+    上传域遇登录滑块时，用 `login --role upload` 重新登录，或直接传 `--token <JWT>`。
+    本脚本仅使用自身独立持久登录态，不访问系统浏览器数据或系统凭据。
 
 流程：
   python3 shot_upload.py login --role shot         # 首次：登录截图域（默认 at 域，alpha 用 PINGCODE_BASE_URL 覆盖）
@@ -27,13 +28,10 @@
 登录态默认存 ~/.workbuddy/pingcode-changelog-auth/（绝不放进 skill 目录或仓库）。
 """
 import argparse
-import base64
 import json
 import os
-import shutil
 import subprocess
 import sys
-import tempfile
 import urllib.error
 import urllib.request
 import uuid
@@ -222,92 +220,17 @@ GET_TOKEN_JS = r"""
 """
 
 
-CHROME_COOKIE_JS = r"""
-(async () => {
-  const [cookieFile, base, tokenUrl] = process.argv.slice(2);
-  const cookies = require(cookieFile);
-  const b = await chromium.launch({ channel: 'chrome', headless: true });
-  const ctx = await b.newContext();
-  await ctx.addCookies(cookies);
-  const page = await ctx.newPage();
-  await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(()=>{});
-  const txt = await page.evaluate(async (u) =>
-    await fetch(u, { credentials: 'include' }).then(r => r.text()).catch(()=>''), tokenUrl);
-  try { const j = JSON.parse(txt); if (j.code === 200 && j.data && j.data.value) console.log(j.data.value); } catch(e){}
-  await b.close();
-})().catch(e => process.exit(1));
-"""
-
-
-def get_jwt_from_chrome():
-    """macOS：解密当前 Chrome 已登录的 PingCode cookie，免滑块取上传 JWT。"""
-    if sys.platform != "darwin":
-        return None
-    import hashlib
-    import shutil
-    import sqlite3
-    from urllib.parse import urlparse
-    db_src = Path.home() / "Library/Application Support/Google/Chrome/Default/Cookies"
-    if not db_src.exists():
-        return None
-    try:
-        pw = subprocess.check_output(
-            ["security", "find-generic-password", "-s", "Chrome Safe Storage", "-w"],
-            stderr=subprocess.DEVNULL, text=True).strip()
-    except Exception:
-        return None
-    key = hashlib.pbkdf2_hmac("sha1", pw.encode(), b"saltysalt", 1003, 16).hex()
-    iv = (b" " * 16).hex()
-    host = urlparse(upload_base_url()).hostname or ""
-    main = ".".join(host.split(".")[-2:])
-    with tempfile.TemporaryDirectory(prefix="pc_cookie_") as td:
-        db = Path(td) / "Cookies"
-        shutil.copy2(db_src, db)
-        try:
-            conn = sqlite3.connect(str(db))
-            rows = conn.execute(
-                "select host_key,name,encrypted_value,path,is_secure from cookies "
-                "where host_key=? or host_key like ?", (main, "%." + main)
-            ).fetchall()
-            conn.close()
-        except Exception:
-            return None
-        cookies = []
-        for h, name, blob, path, sec in rows:
-            if not blob.startswith(b"v10"):
-                continue
-            p = subprocess.run(
-                ["openssl", "enc", "-d", "-aes-128-cbc", "-K", key, "-iv", iv],
-                input=blob[3:], capture_output=True)
-            if p.returncode == 0 and len(p.stdout) > 32:
-                cookies.append({
-                    "name": name, "value": p.stdout[32:].decode("utf-8", "replace"),
-                    "domain": h, "path": path or "/", "secure": bool(sec),
-                })
-        if not cookies:
-            return None
-        cj = Path(td) / "cookies.json"
-        cj.write_text(json.dumps(cookies), encoding="utf-8")
-        rc, out, _ = node_run(CHROME_COOKIE_JS, str(cj), upload_base_url(), token_url())
-        return out if rc == 0 and out else None
-
-
 def get_jwt(token=None):
     if token:
         return token
-    # 1) 优先用独立持久登录态
-    try:
-        state = require_state("upload")
-        rc, out, _ = node_run(GET_TOKEN_JS, state, token_url())
-        if rc == 0 and out:
-            return out
-    except RuntimeError:
-        pass
-    # 2) 回退：复用 Chrome 已登录 cookie（免滑块）
-    jwt = get_jwt_from_chrome()
-    if jwt:
-        return jwt
-    raise RuntimeError("自动获取上传凭证失败：请先 login --role upload，或传 --token")
+    state = require_state("upload")
+    rc, out, _ = node_run(GET_TOKEN_JS, state, token_url())
+    if rc == 0 and out:
+        return out
+    raise RuntimeError(
+        "自动获取上传凭证失败：请先运行 python3 shot_upload.py login --role upload，"
+        "或传 --token <JWT>"
+    )
 
 
 # ---------- 截图 ----------

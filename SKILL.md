@@ -1,7 +1,7 @@
 ---
 name: pingcode-changelog
 description: 根据 PingCode 工作项生成产品「更新日志」并写入指定 Wiki 页面。工作项来源支持四种：编号、迭代属于（sprint）、发布属于（release）、标签属于（tag），全部通过 pc CLI 解析，无需浏览器读页面。覆盖：解析来源 → 读工作项 → 参考空间既有版式 → 可选截图并上传永久图 → block 格式写入 → 回读核对。当用户要求「根据工作项/迭代/发布/标签生成更新日志」「写更新日志到指定 Wiki 页面」时使用。所有地址由调用方提供，不写死。
-version: 1.4.0
+version: 1.4.1
 category: 办公效率
 platforms:
   - workbuddy
@@ -135,7 +135,7 @@ pc wiki page get-content <pageId> --format-type block
 ```bash
 # 可选首次：登录截图域（默认 at 域；alpha 等测试环境用 PINGCODE_BASE_URL 覆盖）
 PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py login --role shot
-# 可选首次：登录上传凭证域（默认 at.pingcode.com；遇滑块可跳过，脚本会自动回退读 Chrome cookie）
+# 可选首次：登录上传凭证域（默认 at.pingcode.com；遇滑块请在浏览器窗口完成验证）
 UPLOAD_BASE_URL="<上传域>" python3 scripts/shot_upload.py login --role upload
 
 # 截图 + 上传一步到位，输出可直接拼进 payload 的 image block JSON
@@ -152,7 +152,7 @@ python3 scripts/shot_upload.py upload --file shots/step1.png --json
 - 目标 Wiki 页：由用户提供链接，`pc wiki page get <短ID>` 反查完整 ID，再 `pc wiki page update-content` 写入
 
 关键实现结论：
-- 上传凭证 `GET <UPLOAD_BASE_URL>/api/typhon/secret/file/upload-token` → `data.value` 即 JWT；脚本优先用独立持久登录态，遇滑块自动回退解密 macOS Chrome 已登录 cookie（免人工过滑块），也支持 `--token <JWT>`。
+- 上传凭证 `GET <UPLOAD_BASE_URL>/api/typhon/secret/file/upload-token` → `data.value` 即 JWT；脚本用独立持久登录态获取（不访问系统浏览器数据或系统凭据），遇滑块重新 `login --role upload` 或传 `--token <JWT>`。
 - 上传 `POST <ATLAS_BASE_URL>/file/upload?token=<JWT>&scope=3`（multipart，字段名 `file`）；scope 必须是数字（`3`=publicImage、`1`=attachment），写成 `rich-editor-scope` 会报 `Unknown scope`；真正的 atlas ID 在 `data._id`（顶层 `oid` 只是请求追踪号）。
 - image block 的 `originUrl` 与 `thumbUrl` **都必须**是 `<ATLAS_BASE_URL>/files/public/<atlasId>/origin-url`（`thumbUrl` 少了 `/origin-url` 会报 `Invalid input`、页面不显示图）。
 - CLI `attachments upload-file` 给的是 COS 临时签名链接（约 3h 过期），不能直接当正文图片。
@@ -175,5 +175,5 @@ python3 scripts/shot_upload.py upload --file shots/step1.png --json
 1. 给我工作项来源（编号 / 迭代 / 发布 / 标签，任选）+ 目标 Wiki 页面链接。
 2. 告诉我要不要截图、从哪个环境截（**截图域地址由你提供，不预设**），并提供该环境账号密码（已有登录态可复用）。
 3. 我用 CLI 解析来源拿到工作项、参考空间既有版式写好正文，写入你指定的 Wiki 页面。
-4. 截图后自动上传到你指定的 Wiki 页正文：上传凭证域默认 `at.pingcode.com`（也可由你指定），遇登录滑块会自动复用已登录 Chrome 的 cookie，无需人工干预；图片走 atlas 永久链接。
+4. 截图后自动上传到你指定的 Wiki 页正文：上传凭证域默认 `at.pingcode.com`（也可由你指定），遇登录滑块时重新登录上传域或提供 JWT；图片走 atlas 永久链接。
 5. 你回链接给我，我核对编号 1-N、标题、图片是否正常。
