@@ -53,6 +53,8 @@ cp -R pingcode-changelog/SKILL.md pingcode-changelog/references pingcode-changel
 
 > 根据 XXX-12345、YYY-67890 生成更新日志，写到 <Wiki 页面链接>；需要截图，截图域是 <截图域地址>。
 
+只需给三样：工作项来源、目标 Wiki 页面、截图域地址。**截图页面不用给**，Skill 会根据工作项自行定位；不要截图就删掉后半句。
+
 也可以给迭代/发布/标签：
 
 > 把 Sprint 30 迭代下的工作项写成更新日志，写到 XX 父页面下。

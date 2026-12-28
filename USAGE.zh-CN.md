@@ -7,6 +7,12 @@
 **输入**：工作项来源（编号 / 迭代 / 发布 / 标签）+ 目标 Wiki 页面链接；可选截图域地址
 **输出**：写入指定 Wiki 页面的更新日志（block 格式正文，编号 1–N，可选自动截图与永久图）
 
+### 最快上手：照着说就行
+
+> 根据 `<发布链接 / 工作项编号 / 迭代名 / 标签名>` 生成更新日志，写到 `<Wiki 页面链接>`；需要截图，截图域是 `<截图域地址>`。
+
+一共只给三样：**工作项来源 + 目标 Wiki 页面 + 截图域地址**。**截图页面不用给**，Agent 会根据工作项内容在截图域自行定位。不想自动截图就删掉后半句，正文留 `（截图：xxx）` 占位由你手动补图。
+
 ## 二、安装
 
 ### SkillHub 安装（推荐）
@@ -63,7 +69,6 @@ cp -R pingcode-changelog/SKILL.md pingcode-changelog/references pingcode-changel
 - 「更新内容」必须是**唯一一个** `numbered-list` 块，children 里放多个 `list-item`；写成多个顶层列表会导致编号全是 1。
 - 图片**不要**用 CLI 附件的 `download_url`（COS 签名 3h 过期会坏图）；永久图片走 `scripts/shot_upload.py` 上传 atlas 生成 ID，域名是 `atlas-rc.pingcode.com`。
 - 功能标题不带 `【】`；内容粒度到功能/步骤级，不到字段必填级。
-- 「更新内容」必须是唯一一个 `numbered-list` 块，children 里放多个 `list-item`；写成多个顶层列表会导致编号全是 1。
 - `pc wiki page create` 的 `content` 不能为空——先放占位 paragraph 建页，再 `update-content` 覆盖。
 
 ## 五、截图与上传（可选）
