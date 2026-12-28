@@ -1,7 +1,7 @@
 ---
 name: pingcode-changelog
 description: 根据 PingCode 工作项生成产品「更新日志」并写入指定 Wiki 页面。工作项来源支持四种：编号、迭代属于（sprint）、发布属于（release）、标签属于（tag），全部通过 pc CLI 解析，无需浏览器读页面。覆盖：解析来源 → 读工作项 → 参考空间既有版式 → 可选截图并上传永久图 → block 格式写入 → 回读核对。当用户要求「根据工作项/迭代/发布/标签生成更新日志」「写更新日志到指定 Wiki 页面」时使用。所有地址由调用方提供，不写死。
-version: 1.4.1
+version: 1.4.2
 category: 办公效率
 platforms:
   - workbuddy
@@ -141,10 +141,27 @@ UPLOAD_BASE_URL="<上传域>" python3 scripts/shot_upload.py login --role upload
 # 截图 + 上传一步到位，输出可直接拼进 payload 的 image block JSON
 PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py run --url "<目标页面>" --out-dir shots --name step1.png --wait-text "目标文字"
 
+# 多图优先用 batch：1 次浏览器会话 + 1 次取 JWT，避免每张图重复冷启动
+PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py batch \
+  --job "<页面1>|<shots/step1.png>|<目标文字1>" \
+  --job "<页面2>|<shots/step2.png>|<目标文字2>" --json
+
 # 或分步：先截图，再上传已有 PNG
 python3 scripts/shot_upload.py shot --url "<目标页面>" --out shots/step1.png
-python3 scripts/shot_upload.py upload --file shots/step1.png --json
+python3 scripts/shot_upload.py upload --file shots/step1.png --file shots/step2.png --json
 ```
+
+**效率约束（避免单篇耗时 1 小时）**：
+- 定位截图页面时先用 `shot` 或读 DOM 确认目标文字，**不要拿 `run` 带完整超时反复试错**；`--wait-text` 超时会直接失败（不再静默截空白图）。
+- 多图一律用 `batch`，不要逐张调用 `run`。
+- 默认超时已收紧：`goto` 25s、`wait-text` 15s、上传 45s、`wait-ms` 800ms；登录窗口 2 分钟。stderr 会输出 `[t=X.Xs]` 分段耗时，卡住时先看哪一段。
+- 写入前先跑 `python3 scripts/build_payload.py` 校验结构；写入后用服务端 `data.value.document` 核验，别因视口未渲染重复改写。
+
+**图文对应硬规则（防错配，优先于速度）**：
+- **严禁按生成顺序 / 占位顺序把图片依次填进 payload**。每张图落位前必须逐张核对画面（查看 PNG，或用 DOM 文本确认关键控件），确认画面与目标段落描述一致后再放。
+- 若某功能找不到对应画面（如隐藏弹窗、无独立页面），**留文字占位 `（截图：xxx）` 由使用者补图，绝不拿其他页面截图硬塞**。
+- 表格列被视口裁掉时调宽视口（如 2200px）重拍，不要拿缺列的图充当「列表展示新增字段」。
+- 正文内容以工作项标题与描述为准，不用旧版 payload 的措辞直接照搬；重做时先清空目标页，从 0 构造。
 环境变量（调用时传入，不写进 skill）：
 - `PINGCODE_BASE_URL`：截图域（由用户提供）
 - `UPLOAD_BASE_URL`：签发上传凭证的域，默认 `https://at.pingcode.com`
@@ -166,7 +183,7 @@ python3 scripts/shot_upload.py upload --file shots/step1.png --json
 - `references/alpha-screenshot.md` — alpha 环境截图脚本与入口路径
 - `references/workitem-sources.md` — **工作项四种来源解析**（编号/迭代/发布/标签，全 CLI）
 - `references/pitfalls.md` — 全部踩坑结论（图片机制/ID 转换/工具能力边界）
-- `scripts/shot_upload.py` — **截图 + 自动取 JWT + 上传 atlas + 产出 image block**（login / shot / upload / run）
+- `scripts/shot_upload.py` — **截图 + 自动取 JWT + 上传 atlas + 产出 image block**（login / shot / upload / run / batch）
 - `scripts/build_payload.py` — 从参考 payload 骨架改写出新 payload
 - `scripts/upload_image.py` — 旧版：手动传 JWT 上传本地 PNG（备选）
 

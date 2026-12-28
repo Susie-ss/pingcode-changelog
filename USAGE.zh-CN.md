@@ -69,6 +69,7 @@ cp -R pingcode-changelog/SKILL.md pingcode-changelog/references pingcode-changel
 - 「更新内容」必须是**唯一一个** `numbered-list` 块，children 里放多个 `list-item`；写成多个顶层列表会导致编号全是 1。
 - 图片**不要**用 CLI 附件的 `download_url`（COS 签名 3h 过期会坏图）；永久图片走 `scripts/shot_upload.py` 上传 atlas 生成 ID，域名是 `atlas-rc.pingcode.com`。
 - 功能标题不带 `【】`；内容粒度到功能/步骤级，不到字段必填级。
+- **图文对应硬规则**：严禁按生成顺序/占位顺序把图片依次填进 payload；每张图落位前必须核对画面与段落描述一致；无对应画面留 `（截图：xxx）` 文字占位，不拿其他页面截图硬塞；表格列被视口裁掉时调宽视口重拍。
 - `pc wiki page create` 的 `content` 不能为空——先放占位 paragraph 建页，再 `update-content` 覆盖。
 
 ## 五、截图与上传（可选）
@@ -89,7 +90,14 @@ UPLOAD_BASE_URL="<上传凭证域>" python3 scripts/shot_upload.py login --role 
 # 截图 + 上传，输出可直接拼进 payload 的 image block
 PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py run \
   --url "<根据工作项定位到的页面>" --out-dir shots --name step1.png --json
+
+# 多图优先用 batch：1 次浏览器会话 + 1 次 JWT，输出 image block 数组
+PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py batch \
+  --job "<页面1>|<shots/step1.png>|<目标文字1>" \
+  --job "<页面2>|<shots/step2.png>|<目标文字2>" --json
 ```
+
+默认超时已收紧（导航 25s、等待文字 15s 且超时即失败、上传 45s、`wait-ms` 800ms；登录窗口 2 分钟），stderr 会输出 `[t=X.Xs]` 分段耗时日志，不干扰 `--json` 输出。
 
 关键实现结论：上传 scope 必须是**数字**（`3`=publicImage、`1`=attachment，字符串 `rich-editor-scope` 会报 `Unknown scope`）；atlas ID 取响应 `data._id`（顶层 `oid` 是追踪号）；`image` 块的 `originUrl` 与 `thumbUrl` **都**要写成 `.../files/public/<atlasId>/origin-url`。登录态保存在 `~/.workbuddy/pingcode-changelog-auth/`，**不要提交到仓库**。
 

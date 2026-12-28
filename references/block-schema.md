@@ -80,12 +80,13 @@
 
 ## 占位与图片落地流程（自动化为主，手动为备选）
 
-1. 自动化（推荐）：`PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py run --url "<页面>" --out-dir shots --name step1.png` → 截图 + 上传 atlas，直接得到上文的 `image` 块，替换 payload 里对应的 `（截图：xxx）` 段落。截图域与上传域都由调用方提供，上传凭证复用独立持久登录态，不读取系统浏览器 cookie。
-2. 手动备选：正文先写 paragraph 占位 `（截图：添加/编辑访客弹窗，展示职位下拉与备注输入）`，用户在 Wiki 编辑器里手动插图替换。
+1. 自动化（推荐）：`PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py run --url "<页面>" --out-dir shots --name step1.png` → 截图 + 上传 atlas，直接得到上文的 `image` 块，替换 payload 里对应的 `（截图：xxx）` 段落；多图用 `batch` 一次会话批量完成。截图域与上传域都由调用方提供，上传凭证复用独立持久登录态，不访问系统浏览器数据。
+   - **落位前必须逐张核对画面与段落描述一致**，严禁按生成顺序依次填占位；无对应画面时留文字占位，不拿其他页面截图硬塞。
+2. 手动备选：正文先写 paragraph 占位 `（截图：功能操作弹窗，展示关键字段）`，用户在 Wiki 编辑器里手动插图替换。
 - 占位文字不要写成空 `![image.png]()`（会生成坏图片块）。
 
 ## 参考成品
 
 完整成品（25 块：10 paragraph / 5 heading-two / 1 numbered-list / 1 block-quote / 8 image）：
-`~/Documents/Code/WorkBuddy/artifacts/pingcode-changelog/payload_ordered.json`
-正文 Markdown 参考：`~/Documents/Code/WorkBuddy/artifacts/pingcode-changelog/content.md`
+`examples/payload_ordered.json`
+正文 Markdown 参考：`examples/content.md`

@@ -76,7 +76,14 @@ Skill 会自动：解析来源 → 拿工作项 → 定版式 → 写正文 → 
 PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py login --role shot     # 可选
 UPLOAD_BASE_URL="<上传凭证域>" python3 scripts/shot_upload.py login --role upload  # 可选
 PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py run --url "<页面>" --out-dir shots --name step1.png --json
+
+# 多图优先用 batch：1 次浏览器会话 + 1 次 JWT，避免逐张冷启动
+PINGCODE_BASE_URL="<截图域>" python3 scripts/shot_upload.py batch \
+  --job "<页面1>|<shots/step1.png>|<目标文字1>" \
+  --job "<页面2>|<shots/step2.png>|<目标文字2>" --json
 ```
+
+性能与准确性：默认超时已收紧（导航 25s、等待文字 15s 且超时即失败、上传 45s），`--wait-text` 不再静默截空白图；stderr 输出 `[t=X.Xs]` 分段耗时便于定位。**严禁按生成顺序把图片依次填进正文占位**——每张图落位前必须核对画面与段落描述一致，找不到对应画面时留文字占位由使用者补图。
 
 环境变量：`PINGCODE_BASE_URL`（截图域）、`UPLOAD_BASE_URL`（默认 `https://at.pingcode.com`）、`ATLAS_BASE_URL` / `ATLAS_SCOPE`（默认 `3` = publicImage）。上传 scope 必须是数字，atlas ID 取 `data._id`，`originUrl` 与 `thumbUrl` 都必须带 `/origin-url`。
 

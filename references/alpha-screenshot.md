@@ -10,14 +10,14 @@ playwright-core 位置：用本机已安装的版本即可，例如某个 Node/n
 
 流程：
 1. 登录 alpha 测试环境（地址由使用者提供），signin 页切「帐号密码登录」，账号密码由用户提供。
-2. 拿登录 cookie，按 `{"name","value","domain":".pingcode.live"}` 注入。
+2. 拿登录 cookie，按 `{"name","value","domain":"<截图域>"}` 注入。
 3. `chromium.launch({channel:'chrome'})` → `context.addCookies(cookies)` → `page.goto(url)`。
 
 ```js
 const { chromium } = require('playwright-core'); // 或用本机已装的绝对路径
 const ALPHA_BASE_URL = process.env.ALPHA_BASE_URL || 'https://<alpha域名>'; // 由使用者提供
 (async () => {
-  const cookies = require('./alpha_cookies.json'); // [{name,value,domain:'.pingcode.live',path:'/'}] 由登录脚本导出，勿提交到仓库
+  const cookies = require('./alpha_cookies.json'); // [{name,value,domain:'<截图域>',path:'/'}] 由登录脚本导出，勿提交到仓库
   const browser = await chromium.launch({ channel: 'chrome' });
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 } });
   await ctx.addCookies(cookies);

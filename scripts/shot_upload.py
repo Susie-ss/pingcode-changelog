@@ -17,6 +17,7 @@
   python3 shot_upload.py shot --url <URL> --out shot.png
   python3 shot_upload.py upload --file shot.png
   python3 shot_upload.py run --url <URL> --out-dir shots   # 截图 + 上传一步到位
+  python3 shot_upload.py batch --job "<URL>|<OUT.png>|<WAIT_TEXT>" --job ...  # 多图批量（1 次浏览器 + 1 次 JWT）
 
 环境变量：
   PINGCODE_BASE_URL   截图域，默认 https://at.pingcode.com（由调用方提供实际地址）
@@ -32,10 +33,18 @@ import json
 import os
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
+
+_T0 = time.monotonic()
+
+
+def elapsed(msg):
+    """分段耗时日志（写 stderr，不干扰 --json 的 stdout 输出）。"""
+    print(f"[t={time.monotonic() - _T0:.1f}s] {msg}", file=sys.stderr, flush=True)
 
 DEFAULT_BASE_URL = "https://at.pingcode.com"
 DEFAULT_UPLOAD_BASE_URL = "https://at.pingcode.com"
@@ -70,8 +79,14 @@ SHOT_STATE_FILE = AUTH_DIR / "shot-state.json"
 UPLOAD_STATE_FILE = AUTH_DIR / "upload-state.json"
 
 
+_PW_CACHE = None
+
+
 def find_playwright():
-    """返回 playwright-core 的 require 路径。"""
+    """返回 playwright-core 的 require 路径（进程内缓存，避免重复扫描）。"""
+    global _PW_CACHE
+    if _PW_CACHE:
+        return _PW_CACHE
     env = os.environ.get("PLAYWRIGHT_CORE_PATH")
     if env and os.path.isdir(env):
         return env
@@ -85,12 +100,16 @@ def find_playwright():
     candidates += sorted(glob.glob("/Applications/*.app/Contents/Resources/app/node_modules/playwright-core"))
     for c in candidates:
         if os.path.isdir(c):
+            _PW_CACHE = c
+            elapsed(f"playwright-core: {c}")
             return c
     # 最后试 node 直接 require
     r = subprocess.run(["node", "-e", "require.resolve('playwright-core')"],
                        capture_output=True, text=True)
     if r.returncode == 0:
-        return r.stdout.strip()
+        _PW_CACHE = r.stdout.strip()
+        elapsed(f"playwright-core: {_PW_CACHE}")
+        return _PW_CACHE
     raise RuntimeError(
         "找不到 playwright-core。设置 PLAYWRIGHT_CORE_PATH 指向其目录，"
         "或 npm i -g playwright-core"
@@ -149,7 +168,7 @@ LOGIN_JS = r"""
   await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(()=>{});
   console.log('BROWSER_READY');
   // 轮询直到 upload-token 返回 200（用户在窗口里完成登录）
-  const deadline = Date.now() + 5 * 60 * 1000;
+  const deadline = Date.now() + 2 * 60 * 1000;
   while (Date.now() < deadline) {
     const ok = await page.evaluate(async (u) => {
       try {
@@ -180,12 +199,14 @@ def cmd_login(args):
     label = "截图" if role == "shot" else "上传"
     print(f"正在打开 Chrome… 请在窗口里登录{label}域 {base}（只需一次，登录态保存在本机）。", flush=True)
     print(f"登录态文件：{sf}", flush=True)
+    elapsed("开始登录浏览器窗口")
     rc, out, err = node_run(LOGIN_JS, str(sf), base)
     if out:
         print(out)
     if err:
         print(err, file=sys.stderr)
     if "LOGIN_OK" in out:
+        elapsed("登录态已保存")
         print("✅ 登录态已保存，后续截图/上传自动复用。")
         return 0
     print("❌ 登录未完成或超时，可重新运行 login。", file=sys.stderr)
@@ -201,7 +222,7 @@ GET_TOKEN_JS = r"""
     { channel: 'chrome', headless: true }
   );
   const page = ctx.pages()[0] || await ctx.newPage();
-  await page.goto(tokenUrl, { waitUntil: 'domcontentloaded', timeout: 30000 }).catch(()=>{});
+  await page.goto(tokenUrl, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(()=>{});
   const txt = await page.evaluate(() => document.body.innerText).catch(()=>'');
   try {
     const j = JSON.parse(txt);
@@ -222,10 +243,13 @@ GET_TOKEN_JS = r"""
 
 def get_jwt(token=None):
     if token:
+        elapsed("使用传入的 JWT")
         return token
     state = require_state("upload")
+    elapsed("开始获取上传凭证")
     rc, out, _ = node_run(GET_TOKEN_JS, state, token_url())
     if rc == 0 and out:
+        elapsed("上传凭证已获取")
         return out
     raise RuntimeError(
         "自动获取上传凭证失败：请先运行 python3 shot_upload.py login --role upload，"
@@ -242,14 +266,20 @@ SHOT_JS = r"""
     { channel: 'chrome', headless: true, viewport: { width: 1600, height: 900 } }
   );
   const page = ctx.pages()[0] || await ctx.newPage();
-  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
   if (waitText) {
-    await page.waitForFunction(
-      (t) => document.body.innerText.includes(t),
-      waitText, { timeout: 45000 }
-    ).catch(() => console.error('WARN: 未等到文字 ' + waitText));
+    try {
+      await page.waitForFunction(
+        (t) => document.body.innerText.includes(t),
+        waitText, { timeout: 15000 }
+      );
+    } catch (e) {
+      console.error('ERR: 未等到文字 ' + waitText + '，停止截图（避免上传空白图）');
+      await ctx.close();
+      process.exit(3);
+    }
   }
-  const ms = parseInt(waitMs || '1500', 10);
+  const ms = parseInt(waitMs || '800', 10);
   if (ms > 0) await new Promise(r => setTimeout(r, ms));
   await page.screenshot({ path: outPath, fullPage: fullPage === '1' });
   console.log('SHOT_OK');
@@ -262,6 +292,7 @@ def cmd_shot(args):
     state = require_state("shot")
     out = os.path.abspath(args.out)
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    elapsed("开始截图")
     rc, so, se = node_run(SHOT_JS, state, args.url, out, args.wait_text or "",
                           args.wait_ms, "1" if args.full_page else "0")
     if se:
@@ -269,6 +300,7 @@ def cmd_shot(args):
     if "SHOT_OK" not in so or not os.path.isfile(out):
         print("❌ 截图失败", file=sys.stderr)
         return 1
+    elapsed(f"截图完成：{out}")
     print(f"✅ 截图：{out} ({os.path.getsize(out)} bytes)")
     return 0
 
@@ -291,7 +323,7 @@ def upload_one(jwt, path):
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=90) as resp:
+    with urllib.request.urlopen(req, timeout=45) as resp:
         raw = resp.read().decode("utf-8", "replace")
     try:
         obj = json.loads(raw)
@@ -356,7 +388,7 @@ def image_block(fid, path, key=None):
     }
 
 
-def do_upload(jwt, path, emit_json=False):
+def do_upload(jwt, path, emit_json=False, quiet=False):
     try:
         obj, raw = upload_one(jwt, path)
     except urllib.error.HTTPError as e:
@@ -371,14 +403,16 @@ def do_upload(jwt, path, emit_json=False):
         print("⚠️ 未能自动提取 atlas ID，原始响应：", raw[:800], file=sys.stderr)
         return None
     block = image_block(fid, path)
-    if emit_json:
-        print(json.dumps(block, ensure_ascii=False))
-    else:
-        print(f"文件: {path}")
-        print(f"atlas ID: {fid}")
-        print(f"永久 URL: {block['originUrl']}")
-        print("image block:")
-        print(json.dumps(block, ensure_ascii=False, indent=2))
+    if not quiet:
+        if emit_json:
+            print(json.dumps(block, ensure_ascii=False))
+        else:
+            print(f"文件: {path}")
+            print(f"atlas ID: {fid}")
+            print(f"永久 URL: {block['originUrl']}")
+            print("image block:")
+            print(json.dumps(block, ensure_ascii=False, indent=2))
+    elapsed(f"上传完成：{path} -> {fid}")
     return block
 
 
@@ -389,10 +423,92 @@ def cmd_upload(args):
         if not os.path.isfile(p):
             print(f"跳过（不存在）: {p}", file=sys.stderr)
             continue
-        b = do_upload(jwt, p, args.json)
+        b = do_upload(jwt, p, quiet=args.json)
         if b:
             results.append(b)
+    if args.json:
+        print(json.dumps(results, ensure_ascii=False))
+    elapsed(f"全部上传完成（{len(results)} 张）")
     return 0 if results else 1
+
+
+# ---------- batch：一次浏览器会话批量截图 + 复用同一 JWT 批量上传 ----------
+BATCH_JS = r"""
+(async () => {
+  const [statePath, jobsJson, defaultWaitMs, fullPage] = process.argv.slice(2);
+  const jobs = JSON.parse(jobsJson);
+  const ctx = await chromium.launchPersistentContext(
+    statePath.replace(/\.json$/, '-profile'),
+    { channel: 'chrome', headless: true, viewport: { width: 1600, height: 900 } }
+  );
+  const dms = parseInt(defaultWaitMs || '800', 10);
+  const fp = fullPage === '1';
+  for (let i = 0; i < jobs.length; i++) {
+    const j = jobs[i];
+    const p = await ctx.newPage();
+    try {
+      await p.goto(j.url, { waitUntil: 'domcontentloaded', timeout: 25000 });
+      if (j.waitText) {
+        try {
+          await p.waitForFunction(
+            (t) => document.body.innerText.includes(t),
+            j.waitText, { timeout: 15000 }
+          );
+        } catch (e) {
+          console.error('ERR: [' + (i + 1) + '] 未等到文字 ' + j.waitText + ' (' + j.url + ')');
+          await p.close(); await ctx.close(); process.exit(3);
+        }
+      }
+      const ms = parseInt(j.waitMs || dms, 10);
+      if (ms > 0) await new Promise(r => setTimeout(r, ms));
+      await p.screenshot({ path: j.out, fullPage: fp });
+      console.log('SHOT_OK=' + j.out);
+    } finally {
+      await p.close().catch(()=>{});
+    }
+  }
+  await ctx.close();
+})().catch(e => { console.error('ERR: ' + e.message); process.exit(1); });
+"""
+
+
+def cmd_batch(args):
+    jobs = []
+    for raw in args.job:
+        parts = raw.split("|")
+        if len(parts) < 2 or not parts[0].strip() or not parts[1].strip():
+            print(f"❌ --job 格式错误：{raw}（应为 URL|OUT.png|WAIT_TEXT）", file=sys.stderr)
+            return 1
+        jobs.append({
+            "url": parts[0].strip(),
+            "out": os.path.abspath(parts[1].strip()),
+            "waitText": parts[2].strip() if len(parts) > 2 else "",
+        })
+        os.makedirs(os.path.dirname(jobs[-1]["out"]) or ".", exist_ok=True)
+    state = require_state("shot")
+    elapsed(f"开始批量截图（{len(jobs)} 张，1 次浏览器会话）")
+    rc, so, se = node_run(BATCH_JS, state, json.dumps(jobs, ensure_ascii=False),
+                          args.wait_ms, "1" if args.full_page else "0")
+    if se:
+        print(se, file=sys.stderr)
+    if rc != 0:
+        print("❌ 批量截图失败", file=sys.stderr)
+        return 1
+    paths = [line.split("=", 1)[1] for line in so.splitlines() if line.startswith("SHOT_OK=")]
+    if len(paths) != len(jobs):
+        print(f"❌ 截图数量不符：预期 {len(jobs)}，实际 {len(paths)}", file=sys.stderr)
+        return 1
+    elapsed(f"批量截图完成（{len(paths)} 张）")
+    jwt = get_jwt(args.token)
+    blocks = []
+    for p in paths:
+        b = do_upload(jwt, p, quiet=True)
+        if b:
+            blocks.append(b)
+    if args.json:
+        print(json.dumps(blocks, ensure_ascii=False))
+    elapsed(f"全部完成（{len(blocks)}/{len(jobs)} 张）")
+    return 0 if len(blocks) == len(jobs) else 1
 
 
 # ---------- run：截图 + 上传 ----------
@@ -400,6 +516,7 @@ def cmd_run(args):
     state = require_state("shot")
     out_dir = os.path.abspath(args.out_dir)
     os.makedirs(out_dir, exist_ok=True)
+    elapsed("开始截图")
     rc, so, se = node_run(SHOT_JS, state, args.url, os.path.join(out_dir, args.name),
                           args.wait_text or "", args.wait_ms, "1" if args.full_page else "0")
     if se:
@@ -408,9 +525,11 @@ def cmd_run(args):
         print("❌ 截图失败", file=sys.stderr)
         return 1
     shot_path = os.path.join(out_dir, args.name)
+    elapsed(f"截图完成：{shot_path}")
     print(f"✅ 截图：{shot_path}")
     jwt = get_jwt(args.token)
     b = do_upload(jwt, shot_path, args.json)
+    elapsed("run 完成")
     return 0 if b else 1
 
 
@@ -427,7 +546,7 @@ def main():
     p.add_argument("--url", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--wait-text", help="等待页面出现指定文字再截")
-    p.add_argument("--wait-ms", default="1500", help="额外等待毫秒，默认 1500")
+    p.add_argument("--wait-ms", default="800", help="额外等待毫秒，默认 800")
     p.add_argument("--full-page", action="store_true")
     p.set_defaults(func=cmd_shot)
 
@@ -442,11 +561,20 @@ def main():
     p.add_argument("--out-dir", default="shots")
     p.add_argument("--name", default="shot.png")
     p.add_argument("--wait-text")
-    p.add_argument("--wait-ms", default="1500")
+    p.add_argument("--wait-ms", default="800")
     p.add_argument("--full-page", action="store_true")
     p.add_argument("--token")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("batch", help="一次浏览器会话批量截图 + 复用同一 JWT 批量上传")
+    p.add_argument("--job", action="append", required=True,
+                   help="重复传入：URL|OUT.png|WAIT_TEXT（WAIT_TEXT 可空）")
+    p.add_argument("--wait-ms", default="800")
+    p.add_argument("--full-page", action="store_true")
+    p.add_argument("--token")
+    p.add_argument("--json", action="store_true", help="只输出 image block JSON 数组")
+    p.set_defaults(func=cmd_batch)
 
     args = ap.parse_args()
     sys.exit(args.func(args))
